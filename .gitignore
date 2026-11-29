@@ -1,0 +1,23 @@
+# Dependencies & build output
+node_modules/
+dist/
+build/
+
+# Test & coverage artifacts
+coverage/
+playwright-report/
+test-results/
+
+# Local env & OS files
+.env
+.env.*
+.DS_Store
+
+# Generated temporary exports
+*.png
+!public/cards/*.png
+!docs/**/*.png
+!fixtures/**/*.png
+
+# Regenerable synthetic logs
+/fixtures/generated/

@@ -1,0 +1,42 @@
+{
+  "name": "agent-wrapped",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first CLI that turns your coding-agent history into a shareable die-cut archetype card.",
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "bin": {
+    "agent-wrapped": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.build.json && vite build",
+    "cli": "tsx src/cli/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "fixtures:generate": "tsx fixtures/generate.ts"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@fontsource/bowlby-one": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

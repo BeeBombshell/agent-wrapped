@@ -1,0 +1,31 @@
+export const CARD_DIMENSIONS = {
+  width: 340,
+  height: 620,
+  borderThickness: 16,
+  panelWidth: 308,
+  panelPadding: "18px 18px 16px",
+  checkerTilePx: 34,
+  gridTilePx: 22,
+} as const;
+
+export const TYPOGRAPHY = {
+  displayFont: "'Bowlby One', sans-serif",
+  monoFont: "'JetBrains Mono', monospace",
+  wordmarkSizePx: 34,
+  wordmarkMinHalfWidthPx: 112, // 100 + 12 clearance margin per DESIGN.md
+} as const;
+
+export const COPY_LIMITS = {
+  taglineMaxChars: 28,
+  ingredientsMaxChars: 90,
+  statLabelMaxChars: 22,
+  statValueMaxChars: 8,
+  handleMaxChars: 20,
+} as const;
+
+export const GRID_OVERLAY = {
+  lightPanel:
+    "linear-gradient(rgba(0,0,0,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.08) 1px, transparent 1px)",
+  darkPanel:
+    "linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px)",
+} as const;
