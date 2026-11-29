@@ -1,0 +1,106 @@
+# Project Notes (`NOTES.md`)
+
+Running engineering notes for **Agent Wrapped** (schema discoveries, `PLAN.md` vs `DESIGN.md` reconciliation, dependency log, and open questions).
+
+---
+
+## 1. Coding-Agent Session Log Locations & Observed Schemas
+
+Observed on macOS during Phase 0 discovery (key structures only; zero user text retained):
+
+### Claude Code
+- **macOS:** `~/.claude/projects/<encoded-workspace-path>/<session-id>.jsonl`
+- **Linux / Windows (expected):** `~/.claude/projects/.../*.jsonl` (under `$HOME` / `%USERPROFILE%`)
+- **Observed JSONL line keys:**
+  - `system`: `parentUuid`, `isSidechain`, `userType`, `cwd`, `sessionId`, `version`, `gitBranch`, `type`, `subtype`, `content`, `level`, `timestamp`, `uuid`, `isMeta`
+  - *(Note: full parser in Phase 1 should inspect `user`, `assistant`, and `tool_use` / `tool_result` record shapes across sample logs before finalizing event mapping.)*
+
+### OpenAI Codex CLI
+- **macOS:** `~/.codex/sessions/<YYYY>/<MM>/<DD>/<session-file>.jsonl`
+- **Linux / Windows (expected):** `~/.codex/sessions/.../*.jsonl` (under `$CODEX_HOME` or `$HOME/.codex` / `%USERPROFILE%\.codex`)
+- **Observed JSONL record `type` values & keys:**
+  - `session_meta`: `timestamp`, `ordinal`, `type`, `payload` (`session_id`, `id`, `cwd`, `originator`, `cli_version`, `source`, `model_provider`, `context_window`)
+  - `event_msg`: `timestamp`, `ordinal`, `type`, `payload` (`type`, `thread_id`, `thread_settings` including `approval_policy`, `collaboration_mode`)
+  - `response_item`: `timestamp`, `ordinal`, `type`, `payload` (`type`, `id`, `role`, `tools`), `metadata`
+  - `turn_context`: `timestamp`, `ordinal`, `type`, `payload` (`turn_id`, `root_turn_id`, `approval_policy`, `collaboration_mode`, `effort`, `sandbox_policy`)
+  - `token_usage_record` & `world_state`: token accounting and environment snapshots
+
+### Other Local Agents Detected on Machine (Deferred for v1.1+ Adapters)
+- `~/.cursor`
+- `~/.local/share/opencode` and `~/.config/opencode`
+- `~/.gemini`
+- `~/.t3`
+
+---
+
+## 2. `PLAN.md` vs `DESIGN.md` Reconciliation & Open Conflicts
+
+Per `PLAN.md` §1.6, conflicts or gaps discovered before implementation are recorded here:
+
+- **Reference Artboards Located:** All 13 Design canvas PNG artboards (`Archetype · <Name>.png`) are present in `public/cards/`. All 13 are `680 × 1240` (2×) RGBA PNGs with opaque white corner pixels; Phase 3 visual comparisons must account for this white backdrop while Phase 5 separately verifies 3× (`1020 × 1860`) transparent alpha=0 corners.
+
+1. **Doc paths (`/` vs `/docs`):**
+   - `PLAN.md` §2 lists `/docs` for `DESIGN.md`, `PLAN.md`, `NOTES.md`.
+   - Both `PLAN.md` and `DESIGN.md` were placed at the repository root. We keep them at the root so existing links remain intact, place `decisions.md` at the root as requested, and keep `NOTES.md` in `docs/NOTES.md`.
+2. **Ingestion-to-metrics contract gap (`EventMeta` vs `Metrics`):**
+   - `PLAN.md` §3 defines `EventMeta` with only `{ words, linesAdded, linesRemoved, files }`, which cannot transport extracted allowlisted phrase hits (`please`, `thanks`, `sorry`, `continue`, `areYouSure`, `why`), plan-mode markers (`plannedFirstRate`), subagent spawns (`subagentsSpawned`), or topic switches (`topicSwitchesPerRun`) from `/ingest` to `/metrics`.
+   - The first Phase 1 slice adds `phraseHits` and `planMode` to `EventMeta`. Subagent and topic-switch signals are pending.
+3. **Metrics fields needed by `DESIGN.md` §7 cards vs `PLAN.md` §3 `Metrics` contract:**
+   - Several card stats shown in `DESIGN.md` §7.1–7.2 do not yet have dedicated fields in `PLAN.md` §3 `Metrics`:
+     - `FASTEST FIX` (Speedrunner) — needs shortest fix duration or fallback stat.
+     - `TESTS BEFORE COMMIT` (Surgeon) — needs ratio of commits preceded by a test run.
+     - `DAYS OFF` (Streaker) — derivable from `activeDays` vs calendar days in target year.
+     - `POLITE PROMPTS` (Diplomat) — needs count/share of prompts containing polite phrases.
+     - `STACK TRACES SOLVED` (Detective) — needs fail→edit→pass sequence count or fallback.
+     - `FILES DELETED`, `DUPLICATES MERGED`, `RENAMES` (Refactorer) — often unavailable in raw agent JSONL logs without git/tool inspection; needs fallback stats or heuristic derivation.
+     - `"MAKE IT POP"` & `VIBES CHECKED` (Vibe Coder) and `"FIRST I NEED TO"`, `SIDE QUESTS`, `TABS OPEN` (Yak Shaver) — `"MAKE IT POP"` / `"FIRST I NEED TO"` are not yet in `ALLOWLISTED_PHRASES`, and `TABS OPEN` cannot be reliably read from agent logs alone.
+     - `FIRST PROMPT` date (Hatchling) — needs `firstPromptTs` in `Metrics` or a fallback stat.
+   - Resolution path: keep `PLAN.md` §3 `Metrics` fields exact for Phase 1 compatibility, then decide in Phase 1/2 whether to extend `Metrics` with optional derived fields or map via `DESIGN.md` / `PLAN.md` Phase 4 fallback stats.
+4. **Wordmark clearance formula vs `DESIGN.md` §7.3 per-archetype margins:**
+   - Using `DESIGN.md` §2 (`W = 308`, required half-width `>= 112px`), `wordmarkOffset()` computes:
+     - **Surgeon** (Capsule, `R = 154px`): `49px` (at `48px` half-width is `111.71px`, vs `34px` in `DESIGN.md` §7.3).
+     - **Streaker** (Egg, elliptical inner bottom `154px × 184px`): `58px` (circular approximation gave `49px` / `104.6px` half-width, vs `42px` in §7.3).
+     - **Detective** (Mirror leaf) & **Refactorer** (Three-corner): `60px` (vs `34px` in §7.3).
+     - **Hatchling** (Chick, `R = 84px`): `48px` (vs `8px` in §7.3).
+     - **Vibe Coder** (Blob, elliptical inner bottom): uses the elliptical clearance formula against `innerX`/`innerY` (`60px` vs `44px` in §7.3).
+     - **Architect** (Leaf, `190px` outer BR): `61px`.
+   - Verify actual visual placement on rendered cards against `public/cards/*.png` in Phase 3 before deciding whether to keep formula-derived offsets or adjust per-archetype margins.
+5. **Leaf & Blob corner radii (`DESIGN.md` §6):**
+   - `DESIGN.md` §6 lists `Leaf` as `190 26 190 26 (clamped to 170 if needed)`. Inspection of `public/cards/Archetype · Architect.png` matches the nominal `190px` Leaf corner (`190 + 26 = 216 <= 340`, so no CSS clamping is needed), and `src/design/shapes.ts` now uses `[190, 26, 190, 26]`. `Blob` (`220 120 200 140 / 160 220 180 200`) also exceeds `170px` on individual corners while `220 + 120 = 340` fits the card width.
+
+---
+
+## 3. Dependency Log
+
+Per `PLAN.md` §5 ("No new dependency without a one-line reason in `NOTES.md`"):
+
+- `react`, `react-dom`: UI card and gallery renderer required by `PLAN.md` §2.
+- `typescript`, `@types/node`, `@types/react`, `@types/react-dom`: TypeScript compiler and type definitions for CLI, core logic, and React UI.
+- `vite`, `@vitejs/plugin-react`: Fast local dev server and static bundle builder for the card UI and `/gallery`.
+- `vitest`: Unit, property, and fixture test runner specified in `PLAN.md` §2.
+- `tsx`: Runs TypeScript CLI and fixture generator scripts directly during development.
+- `@biomejs/biome`: Single-tool linter and formatter replacing separate ESLint + Prettier configs.
+- `@fontsource/bowlby-one`, `@fontsource/jetbrains-mono`: Source packages providing local `.woff2` files (`Bowlby One` 400, `JetBrains Mono` 500 & 800) copied into `src/design/fonts/` for offline rendering and base64 PNG embedding.
+
+*(Playwright and PNG export library will be added and logged here when entering Phases 3 and 5.)*
+
+---
+
+## 4. Open Questions for the Human (`PLAN.md` §7)
+
+1. Which additional coding agents should be supported after the initial Codex CLI and Claude Code parsers?
+2. Availability and trademark check on **"Agent Wrapped"** before public release.
+3. Final sign-off on card wordmark (**"WRAPPED"**) once naming is cleared.
+4. Handle on the card: prompt/flag at export time, or blank by default?
+5. Rarity or "holo" variants (`DESIGN.md` §12) in v1 or post-launch?
+
+## 5. Phase 1 Ingestion and Metric Definitions
+
+- **Inputs.** Discover present Codex CLI `sessions` and Claude Code `projects` trees under their configured home directories. Archived rollouts and dedicated Claude subagent and tool-result directories are outside the default scan. Explicit `--logs` inputs override discovery. The reader streams one file at a time, skips malformed JSONL (including a truncated final line), and uses a bounded recent-ID cache for duplicate Codex ordinals or Claude UUIDs within a file. It scans canonical paths once. The first slice assumes records are written in approximate chronological order within a provider session.
+- **Normalized activity.** Codex uses user `response_item` messages, recognized tool calls and `task_complete` markers. Claude uses user text and assistant text/tool-use blocks, excluding tool results, sidechains and metadata. Native session IDs are hashed, and normalized prompt metadata holds word counts and case-insensitive whole-phrase allowlist hits. Words are whitespace-separated. Records without a usable timestamp or activity are skipped.
+- **Sessions and duration.** For each provider session, a gap of at least 30 minutes between recognized events starts a new activity window. Duration is elapsed time from the first to last event in each window. A one-event window has zero duration, and windows are calculated using only events in the selected local year. `hours` sums window durations, including any overlap between different provider sessions.
+- **Activity calendar.** The host timezone (or `TZ`) determines an event's calendar year, date and hour. An active day has at least one recognized event. A streak counts consecutive local calendar dates. `weekendsWorked` counts active Saturdays and Sundays. Peak hour counts events and chooses the earlier hour in a tie. The 00:00–04:59 local window supplies `afterMidnightCommits`.
+- **Plan and tool metrics.** A window starts in plan mode when its first prompt is flagged as plan mode, or when its first tool call is a recognized plan action. Reads are counted before each edit, then reset. The average includes edits without preceding reads. Test and midnight commit counts use recognized tool calls and simple command prefixes. They estimate activity attempts and do not verify command outcomes.
+- **Remaining Phase 1 work.** Approval, rejection, revert, diff, net line, files-per-change, subagent, topic switch and autonomous-run fields still carry the empty-metrics defaults. Extend the parsers and test these fields before closing Phase 1. Cross-file replay and out-of-order session segments need broader deduplication and ordering coverage. Verify more provider versions and platforms before release.
+
+The built CLI processed 100,000 synthetic Codex prompt records from one session in 0.75 seconds on the development Mac (about 94 MiB peak RSS). The JSON contained the expected counts and omitted the planted prompt canary. This measures the first slice on one input shape.
