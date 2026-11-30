@@ -1,7 +1,37 @@
-import type { NormalizedEvent } from "../ingest/types.js";
-import { ALLOWLISTED_PHRASES, type Metrics } from "./types.js";
+import type { CaptureGap, NormalizedEvent, Provider } from "../ingest/types.js";
+import { ALLOWLISTED_PHRASES, type MetricKey, type Metrics, type MetricValues } from "./types.js";
 
-export { ALLOWLISTED_PHRASES, type Metrics, type PhraseKey } from "./types.js";
+export { ALLOWLISTED_PHRASES, type MetricKey, type Metrics, type PhraseKey } from "./types.js";
+
+type Signal = "activity" | "timing" | "prompts" | "tools" | "plan" | "pending";
+
+const SIGNALS = {
+  sessions: "timing",
+  hours: "timing",
+  longestSessionMin: "timing",
+  peakHour: "timing",
+  afterMidnightCommits: "tools",
+  activeDays: "activity",
+  longestStreakDays: "activity",
+  weekendsWorked: "activity",
+  avgPromptWords: "prompts",
+  acceptRate: "pending",
+  rejectRate: "pending",
+  revertRate: "pending",
+  avgDiffLines: "pending",
+  filesPerChange: "pending",
+  testRuns: "tools",
+  plannedFirstRate: "plan",
+  longestAutoRunMin: "pending",
+  interruptionsPerRun: "pending",
+  subagentsSpawned: "pending",
+  readsBeforeEdit: "tools",
+  netLines: "pending",
+  topicSwitchesPerRun: "pending",
+  phrases: "prompts",
+} satisfies Record<MetricKey, Signal>;
+const METRIC_KEYS = Object.keys(SIGNALS) as MetricKey[];
+const COVERAGE_THRESHOLD = 0.7;
 
 export function createEmptyMetrics(year = new Date().getFullYear()): Metrics {
   return {
@@ -36,6 +66,9 @@ export function createEmptyMetrics(year = new Date().getFullYear()): Metrics {
       areYouSure: 0,
       why: 0,
     },
+    providers: [],
+    coverage: Object.fromEntries(METRIC_KEYS.map((key) => [key, {}])) as Metrics["coverage"],
+    unavailable: [...METRIC_KEYS],
   };
 }
 
@@ -44,32 +77,84 @@ const DAY = 86_400_000;
 const IDLE_LIMIT = 30 * MINUTE;
 
 interface ActiveSession {
+  provider: Provider;
   first: number;
   last: number;
   firstPromptSeen: boolean;
   firstToolSeen: boolean;
-  planned: boolean;
+  plan?: boolean;
   reads: number;
+  edits: number;
+  readsBeforeEdit: number;
+  tests: number;
+  midnightCommits: number;
+  prompts: number;
+  words: number;
+  phrases: Partial<Metrics["phrases"]>;
+  gaps: Set<CaptureGap>;
 }
 
-function createMetricsAccumulator(year: number) {
+function intervalDuration(intervals: [number, number][]): number {
+  intervals.sort(([a], [b]) => a - b);
+  let end = Number.NEGATIVE_INFINITY;
+  let duration = 0;
+  for (const [first, last] of intervals) {
+    duration += Math.max(0, last - Math.max(first, end));
+    end = Math.max(end, last);
+  }
+  return duration;
+}
+
+function createMetricsAccumulator(year: number, legacy = false) {
   const metrics = createEmptyMetrics(year);
   const sessions = new Map<string, ActiveSession>();
+  const providerCounts = new Map<Provider, Record<Signal, number>>();
   const days = new Set<number>();
   const hours = Array.from({ length: 24 }, () => 0);
+  const intervals: [number, number][] = [];
   let promptCount = 0;
   let promptWords = 0;
   let plannedSessions = 0;
-  let duration = 0;
-  let longestSession = 0;
   let edits = 0;
   let readsBeforeEdit = 0;
 
   function closeSession(session: ActiveSession): void {
-    const elapsed = session.last - session.first;
-    duration += elapsed;
-    longestSession = Math.max(longestSession, elapsed);
-    if (session.planned) plannedSessions += 1;
+    const { provider, first, last, gaps, plan } = session;
+    const counts = providerCounts.get(provider) ?? {
+      activity: 0,
+      timing: 0,
+      prompts: 0,
+      tools: 0,
+      plan: 0,
+      pending: 0,
+    };
+    providerCounts.set(provider, counts);
+    counts.activity += 1;
+    if (!gaps.has("timing")) counts.timing += 1;
+    if (!gaps.has("prompts")) counts.prompts += 1;
+    if (!gaps.has("tools")) counts.tools += 1;
+    const observesPlan = plan !== undefined && !gaps.has("prompts") && !gaps.has("tools");
+    if (observesPlan) counts.plan += 1;
+    if ((legacy || observesPlan) && plan === true) plannedSessions += 1;
+
+    const elapsed = last - first;
+    if (legacy) metrics.hours += elapsed;
+    else if (elapsed > 0 && !gaps.has("timing")) intervals.push([first, last]);
+    if (legacy || !gaps.has("timing")) {
+      metrics.longestSessionMin = Math.max(metrics.longestSessionMin, elapsed);
+    }
+
+    if (legacy || !gaps.has("prompts")) {
+      promptCount += session.prompts;
+      promptWords += session.words;
+      for (const key of ALLOWLISTED_PHRASES) metrics.phrases[key] += session.phrases[key] ?? 0;
+    }
+    if (legacy || !gaps.has("tools")) {
+      metrics.testRuns += session.tests;
+      metrics.afterMidnightCommits += session.midnightCommits;
+      edits += session.edits;
+      readsBeforeEdit += session.readsBeforeEdit;
+    }
   }
 
   function add(event: NormalizedEvent): void {
@@ -77,52 +162,65 @@ function createMetricsAccumulator(year: number) {
     const local = new Date(event.ts);
     if (local.getFullYear() !== year) return;
 
-    // Count local calendar days using UTC date ordinals, so DST cannot break a streak.
-    const day = Date.UTC(year, local.getMonth(), local.getDate()) / DAY;
-    days.add(day);
+    // Use UTC ordinals of local calendar dates so DST does not break streaks.
+    days.add(Date.UTC(year, local.getMonth(), local.getDate()) / DAY);
     const hour = local.getHours();
-    hours[hour] = (hours[hour] ?? 0) + 1;
+    if (legacy || !event.captureGaps?.includes("timing")) hours[hour] = (hours[hour] ?? 0) + 1;
 
-    // Within one provider session, a gap of 30 minutes starts a new activity window.
-    let session = sessions.get(event.sessionId);
+    const key = `${event.provider}:${event.sessionId}`;
+    let session = sessions.get(key);
     if (!session || event.ts - session.last >= IDLE_LIMIT) {
       if (session) closeSession(session);
       session = {
+        provider: event.provider,
         first: event.ts,
         last: event.ts,
         firstPromptSeen: false,
         firstToolSeen: false,
-        planned: false,
         reads: 0,
+        edits: 0,
+        readsBeforeEdit: 0,
+        tests: 0,
+        midnightCommits: 0,
+        prompts: 0,
+        words: 0,
+        phrases: {},
+        gaps: new Set(),
       };
-      sessions.set(event.sessionId, session);
+      sessions.set(key, session);
       metrics.sessions += 1;
     }
     session.first = Math.min(session.first, event.ts);
     session.last = Math.max(session.last, event.ts);
+    for (const gap of event.captureGaps ?? []) session.gaps.add(gap);
 
     if (event.kind === "prompt") {
-      if (!session.firstPromptSeen && !session.firstToolSeen && event.meta?.planMode) {
-        session.planned = true;
+      if (
+        !session.firstPromptSeen &&
+        !session.firstToolSeen &&
+        event.meta?.planMode !== undefined
+      ) {
+        session.plan = event.meta.planMode;
       }
       session.firstPromptSeen = true;
-      promptCount += 1;
-      promptWords += event.meta?.words ?? 0;
+      session.prompts += 1;
+      session.words += event.meta?.words ?? 0;
       for (const key of ALLOWLISTED_PHRASES) {
-        metrics.phrases[key] += event.meta?.phraseHits?.[key] ?? 0;
+        const hits = event.meta?.phraseHits?.[key];
+        if (hits) session.phrases[key] = (session.phrases[key] ?? 0) + hits;
       }
       return;
     }
     if (event.kind === "activity") return;
 
-    if (!session.firstToolSeen && event.meta?.planMode) session.planned = true;
+    if (!session.firstToolSeen && event.meta?.planMode === true) session.plan = true;
     session.firstToolSeen = true;
-    if (event.kind === "test") metrics.testRuns += 1;
-    if (event.kind === "commit" && hour < 5) metrics.afterMidnightCommits += 1;
+    if (event.kind === "test") session.tests += 1;
+    if (event.kind === "commit" && hour < 5) session.midnightCommits += 1;
     if (event.kind === "read") session.reads += 1;
     if (event.kind === "edit") {
-      edits += 1;
-      readsBeforeEdit += session.reads;
+      session.edits += 1;
+      session.readsBeforeEdit += session.reads;
       session.reads = 0;
     }
   }
@@ -134,18 +232,29 @@ function createMetricsAccumulator(year: number) {
     let previousDay = Number.NEGATIVE_INFINITY;
     for (const day of [...days].sort((a, b) => a - b)) {
       streak = day === previousDay + 1 ? streak + 1 : 1;
+      previousDay = day;
       metrics.longestStreakDays = Math.max(metrics.longestStreakDays, streak);
       const weekday = new Date(day * DAY).getUTCDay();
       if (weekday === 0 || weekday === 6) metrics.weekendsWorked += 1;
-      previousDay = day;
     }
 
+    metrics.providers = [...providerCounts.keys()].sort();
+    const observed = (signal: Signal) =>
+      [...providerCounts.values()].reduce((total, counts) => total + counts[signal], 0);
+    for (const [provider, counts] of providerCounts) {
+      for (const key of METRIC_KEYS)
+        metrics.coverage[key][provider] = counts[SIGNALS[key]] / counts.activity;
+    }
+    metrics.unavailable = METRIC_KEYS.filter(
+      (key) => !metrics.sessions || observed(SIGNALS[key]) / metrics.sessions < COVERAGE_THRESHOLD,
+    );
     metrics.activeDays = days.size;
-    metrics.hours = duration / (60 * MINUTE);
-    metrics.longestSessionMin = longestSession / MINUTE;
+    metrics.hours = (legacy ? metrics.hours : intervalDuration(intervals)) / (60 * MINUTE);
+    metrics.longestSessionMin /= MINUTE;
     metrics.peakHour = hours.indexOf(Math.max(...hours));
     metrics.avgPromptWords = promptCount ? promptWords / promptCount : 0;
-    metrics.plannedFirstRate = metrics.sessions ? plannedSessions / metrics.sessions : 0;
+    const planDenominator = legacy ? metrics.sessions : observed("plan");
+    metrics.plannedFirstRate = planDenominator ? plannedSessions / planDenominator : 0;
     metrics.readsBeforeEdit = edits ? readsBeforeEdit / edits : 0;
     return metrics;
   }
@@ -158,7 +267,7 @@ export function computeMetrics(
   year = new Date().getFullYear(),
 ): Metrics {
   const accumulator = createMetricsAccumulator(year);
-  for (const event of events) accumulator.add(event);
+  for (const event of [...events].sort((a, b) => a.ts - b.ts)) accumulator.add(event);
   return accumulator.finish();
 }
 
@@ -169,4 +278,14 @@ export async function computeStreamingMetrics(
   const accumulator = createMetricsAccumulator(year);
   for await (const event of events) accumulator.add(event);
   return accumulator.finish();
+}
+
+export async function computeLegacyMetrics(
+  events: AsyncIterable<NormalizedEvent>,
+  year: number,
+): Promise<MetricValues> {
+  const accumulator = createMetricsAccumulator(year, true);
+  for await (const event of events) accumulator.add(event);
+  const { providers, coverage, unavailable, ...legacy } = accumulator.finish();
+  return legacy;
 }

@@ -1,5 +1,13 @@
 import type { PhraseKey } from "../metrics/types.js";
 
+export const AGENTS = ["codex", "claude", "cursor"] as const;
+export type Agent = (typeof AGENTS)[number];
+export type Provider = Agent | "antigravity";
+
+export function isAgent(value: string): value is Agent {
+  return AGENTS.some((agent) => agent === value);
+}
+
 export type EventKind =
   | "activity"
   | "prompt"
@@ -22,24 +30,37 @@ export interface EventMeta {
   files?: number;
 }
 
-/**
- * Normalized event produced by `/ingest`.
- * Never retains raw prompt text, file paths, repo names, or code.
- */
+export type CaptureGap = "timing" | "prompts" | "tools";
+
+/** Privacy-safe activity. The collector never receives native IDs or user content. */
 export interface NormalizedEvent {
+  provider: Provider;
   sessionId: string;
-  ts: number; // epoch ms
+  ts: number;
   kind: EventKind;
   meta?: EventMeta;
+  captureGaps?: readonly CaptureGap[];
+}
+
+export interface LogSource {
+  agent: Agent;
+  path: string;
 }
 
 export interface IngestOptions {
   year?: number;
+  sources?: readonly LogSource[];
+  approvedAgents?: readonly Agent[];
+  // Legacy programmatic JSONL import.
   logPaths?: string[];
+  onDiagnostic?: (message: string) => void;
 }
 
-export interface IngestResult {
-  events: NormalizedEvent[];
+export interface IngestReport {
   filesScanned: number;
   linesSkipped: number;
+}
+
+export interface IngestResult extends IngestReport {
+  events: NormalizedEvent[];
 }

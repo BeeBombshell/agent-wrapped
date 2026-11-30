@@ -21,7 +21,7 @@ Agent Wrapped is a local-first CLI (currently implementing Phase 1) designed to 
 
 ```text
 src/
-  ingest/       # Discover and stream local JSONL logs as normalized events
+  ingest/       # Discover and read approved local history as normalized events
   metrics/      # Aggregate normalized events into privacy-safe metrics
   archetypes/   # Weighted scoring, tie-breaking, copy tables -> CardModel
   design/       # Design tokens, 13 card shapes, local fonts, <Mascot />, <Card />
@@ -37,7 +37,7 @@ tests/          # Vitest unit, property, and privacy tests
 
 ## Quickstart
 
-**Requirements:** Node.js `>= 22.12.0`, `pnpm` `>= 10`.
+**Requirements:** Node.js `>= 22.13.0`, `pnpm` `>= 10`.
 
 ```bash
 # Install dependencies
@@ -60,20 +60,32 @@ pnpm dev
 pnpm fixtures:generate
 
 # Read a fixture in UTC to match its intended local activity hours
-TZ=UTC pnpm cli stats --json --year 2026 --logs fixtures/generated/night-owl
+TZ=UTC pnpm cli stats --json --year 2026 --logs codex=fixtures/generated/night-owl
 
-# Discover local Codex CLI and Claude Code logs
+# Discover local Codex CLI, Claude Code, and Cursor desktop history
 pnpm cli stats --json
 pnpm cli --help
 ```
 
 ---
 
-## Phase 1 CLI
+## CLI
 
-`stats --json` scans live session logs under `~/.codex/sessions` and `~/.claude/projects` by default. It respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. Use `--logs` one or more times to read only the specified JSONL files or directories. After a build, the same command is available as `node dist/cli/index.js stats --json`.
+`pnpm cli stats --json` discovers local Codex CLI and Claude Code JSONL, plus Cursor desktop chat and agent history on macOS. The CLI asks per agent before reading history and remembers your choices under `${XDG_CONFIG_HOME:-~/.config}/agent-wrapped/consent`. With non-interactive input, it reads previously approved sources and skips sources awaiting a decision. `--approve-agent` grants access explicitly and `--deny-agent` revokes it.
 
-The current metrics cover session durations, active days and streaks, local activity hours, prompt lengths and allowlisted phrases, plan-first behavior, recognized test and commit calls, and reads before edits. Approval, revert, change-size, subagent, topic-switch and autonomous-run metrics still report zero while Phase 1 continues. See [docs/NOTES.md](docs/NOTES.md) for counting rules and current parser coverage.
+```bash
+# Report Cursor only using the normal macOS discovery path
+pnpm cli stats --json --agent cursor
+
+# Read only the specified history
+pnpm cli stats --json --logs codex=/path/to/sessions --logs cursor=/path/to/state.vscdb
+```
+
+Both `--agent` and `--logs` are repeatable. JSON stays on stdout and diagnostics go to stderr. The default JSON includes contributing providers, coverage for each metric by provider, and an `unavailable` list. Treat values for those metrics as incomplete. Reported active days are shared across agents, and overlapping activity windows contribute to hours once. Use `--legacy-json` for the Phase 1 JSON schema and counting rules.
+
+Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONFIG_DIR`. After a build, run the same commands with `node dist/cli/index.js` in place of `pnpm cli`. See [docs/NOTES.md](docs/NOTES.md) for source and metric coverage.
+
+---
 
 ## Execution Roadmap
 
@@ -81,6 +93,7 @@ The current metrics cover session durations, active days and streaks, local acti
 |---|---|---|---|
 | **0. Discovery & Scaffolding** | Stack, CI, local fonts, log schemas, fixture generator | Green scaffold, log discovery notes, and 13 reproducible synthetic fixtures | Complete |
 | **1. Ingestion & Metrics** | Streaming JSONL parsers + pure metric functions | `agent-wrapped stats --json` with initial session, prompt, and tool metrics | In Progress |
+| **1B. Multi-agent adapters** | Consent, Cursor desktop, combined metrics | Privacy-safe combined CLI report with per-provider coverage | Cursor implemented, Antigravity discovery in progress |
 | **2. Archetype Engine** | Normalized `[0,1]` scoring across 13 archetypes | Deterministic `CardModel` + 200-fixture balance check | Planned |
 | **3. Design System & Mascots** | Tokens, 13 shapes, SVG expression kit & mascots, `/gallery` | Pixel-verified cards, >= 4.5:1 contrast, wordmark clearance | Planned |
 | **4. Data-to-Card Integration** | Formatting, zero/edge fallbacks, CLI -> local browser flow | `agent-wrapped` renders real local history card | Planned |

@@ -1,0 +1,2 @@
+{"type":"user","timestamp":"2026-01-03T02:10:00Z","sessionId":"shared-private-native-id","uuid":"claude-1","permissionMode":"default","message":{"role":"user","content":"Thanks PRIVATE_PROMPT_CANARY"}}
+{"type":"assistant","timestamp":"2026-01-03T02:30:00Z","sessionId":"shared-private-native-id","uuid":"claude-2","message":{"role":"assistant","content":[{"type":"tool_use","name":"Read","input":{"file_path":"PRIVATE_TOOL_CANARY"}},{"type":"tool_use","name":"Edit"}]}}

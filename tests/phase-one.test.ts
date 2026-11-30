@@ -167,8 +167,20 @@ describe("Phase 1 ingestion", () => {
     );
     const { stdout, stderr } = await exec(
       process.execPath,
-      ["--import", "tsx", "src/cli/index.ts", "stats", "--json", "--year", "2026", "--logs", log],
-      { env: { ...process.env, TZ: "America/New_York" } },
+      [
+        "--import",
+        "tsx",
+        "src/cli/index.ts",
+        "stats",
+        "--json",
+        "--year",
+        "2026",
+        "--approve-agent",
+        "codex",
+        "--logs",
+        `codex=${log}`,
+      ],
+      { env: { ...process.env, TZ: "America/New_York", XDG_CONFIG_HOME: root } },
     );
     expect(stderr).toBe("");
     expect(stdout).not.toContain(canary);

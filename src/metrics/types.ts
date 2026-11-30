@@ -1,3 +1,5 @@
+import type { Provider } from "../ingest/types.js";
+
 export const ALLOWLISTED_PHRASES = [
   "please",
   "thanks",
@@ -13,7 +15,7 @@ export type PhraseKey = (typeof ALLOWLISTED_PHRASES)[number];
  * Aggregated metrics produced by `/metrics`.
  * The rest of the application only ever sees this privacy-safe summary.
  */
-export interface Metrics {
+export interface MetricValues {
   year: number;
   sessions: number;
   hours: number;
@@ -38,4 +40,12 @@ export interface Metrics {
   netLines: number; // added - removed
   topicSwitchesPerRun: number;
   phrases: Record<PhraseKey, number>;
+}
+
+export type MetricKey = Exclude<keyof MetricValues, "year">;
+
+export interface Metrics extends MetricValues {
+  providers: Provider[];
+  coverage: Record<MetricKey, Partial<Record<Provider, number>>>;
+  unavailable: MetricKey[];
 }

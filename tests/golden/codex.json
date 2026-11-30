@@ -1,0 +1,33 @@
+{
+  "year": 2026,
+  "sessions": 1,
+  "hours": 0.3333333333333333,
+  "longestSessionMin": 20,
+  "peakHour": 2,
+  "afterMidnightCommits": 1,
+  "activeDays": 1,
+  "longestStreakDays": 1,
+  "weekendsWorked": 1,
+  "avgPromptWords": 3,
+  "acceptRate": 0,
+  "rejectRate": 0,
+  "revertRate": 0,
+  "avgDiffLines": 0,
+  "filesPerChange": 0,
+  "testRuns": 0,
+  "plannedFirstRate": 1,
+  "longestAutoRunMin": 0,
+  "interruptionsPerRun": 0,
+  "subagentsSpawned": 0,
+  "readsBeforeEdit": 0,
+  "netLines": 0,
+  "topicSwitchesPerRun": 0,
+  "phrases": {
+    "please": 1,
+    "thanks": 0,
+    "sorry": 0,
+    "continue": 0,
+    "areYouSure": 0,
+    "why": 0
+  }
+}

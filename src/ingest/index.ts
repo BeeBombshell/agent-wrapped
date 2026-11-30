@@ -1,154 +1,85 @@
-import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { opendir, realpath, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import { createInterface } from "node:readline";
-import { activitiesFromClaude, activitiesFromCodex, asObject } from "./records.js";
-import type { IngestOptions, IngestResult, NormalizedEvent } from "./types.js";
+import { randomBytes } from "node:crypto";
+import type { Adapter, ReadContext } from "./adapter.js";
+import { cursorAdapter } from "./adapters/cursor.js";
+import { jsonlAdapter, readJsonl } from "./adapters/jsonl.js";
+import type {
+  Agent,
+  IngestOptions,
+  IngestReport,
+  IngestResult,
+  LogSource,
+  NormalizedEvent,
+} from "./types.js";
 
 export type {
+  Agent,
   EventKind,
   EventMeta,
   IngestOptions,
   IngestResult,
+  LogSource,
   NormalizedEvent,
+  Provider,
 } from "./types.js";
+export { AGENTS, isAgent } from "./types.js";
 
-const RECENT_IDS_LIMIT = 4096;
+const adapters: readonly Adapter[] = [jsonlAdapter("codex"), jsonlAdapter("claude"), cursorAdapter];
 
-function defaultLogPaths(): string[] {
-  return [
-    join(process.env.CODEX_HOME || join(homedir(), ".codex"), "sessions"),
-    join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "projects"),
-  ];
+export function describeAgent(agent: Agent): string {
+  return adapters.find((adapter) => adapter.agent === agent)?.diagnose() ?? agent;
 }
 
-async function* jsonlFiles(path: string, defaultPath = false): AsyncGenerator<string> {
-  const info = await stat(path).catch((error: NodeJS.ErrnoException) => {
-    if (defaultPath && error.code === "ENOENT") return;
-    throw error;
-  });
-  if (info?.isFile() && path.endsWith(".jsonl")) yield path;
-  if (!info?.isDirectory()) return;
-
-  for await (const entry of await opendir(path)) {
-    const location = join(path, entry.name);
-    if (entry.isFile() && entry.name.endsWith(".jsonl")) yield location;
-    if (entry.isDirectory() && entry.name !== "subagents" && entry.name !== "tool-results") {
-      yield* jsonlFiles(location);
-    }
-  }
-}
-
-function hashSession(identifier: string): string {
-  return createHash("sha256").update(identifier).digest("hex");
-}
-
-async function* readEvents(
-  path: string,
-  options: IngestOptions,
-  report: Pick<IngestResult, "linesSkipped">,
-): AsyncGenerator<NormalizedEvent> {
-  let codexSession: string | undefined;
-  let lastSessionKey: string | undefined;
-  let sessionId = hashSession(path);
-  let planMode = false;
-  const recentIds = new Set<string>();
-
-  const input = createReadStream(path);
-  const lines = createInterface({ input, crlfDelay: Infinity });
-  try {
-    for await (const line of lines) {
-      if (!line.trim()) continue;
-      let record: ReturnType<typeof asObject>;
-      try {
-        record = asObject(JSON.parse(line));
-      } catch {
-        // A truncated final line or malformed record has no usable event.
-      }
-      if (!record) {
-        report.linesSkipped += 1;
-        continue;
-      }
-      const payload = asObject(record.payload);
-      if (record.type === "session_meta") {
-        const id = payload?.id ?? payload?.session_id;
-        const nextSession = typeof id === "string" ? id : undefined;
-        if (nextSession !== codexSession) {
-          codexSession = nextSession;
-          planMode = false;
-          recentIds.clear();
+export async function discoverSources(
+  agents?: readonly Agent[],
+  diagnose?: IngestOptions["onDiagnostic"],
+): Promise<LogSource[]> {
+  const detected = await Promise.all(
+    adapters
+      .filter(({ agent }) => !agents || agents.includes(agent))
+      .map(async (adapter) => {
+        try {
+          return (await adapter.discover()).map((path) => ({ agent: adapter.agent, path }));
+        } catch {
+          diagnose?.(`${adapter.agent}: history could not be detected.`);
+          return [];
         }
-        continue;
-      }
-
-      const isCodex = record.type === "response_item" || record.type === "event_msg";
-      if (!isCodex && record.type !== "user" && record.type !== "assistant") continue;
-      if (
-        isCodex &&
-        record.type === "event_msg" &&
-        payload?.type !== "task_started" &&
-        payload?.type !== "task_complete"
-      )
-        continue;
-      const providerId = isCodex ? codexSession : (record.sessionId ?? record.session_id);
-      const sessionKey =
-        typeof providerId === "string" ? `${isCodex ? "codex" : "claude"}:${providerId}` : path;
-      if (sessionKey !== lastSessionKey) {
-        sessionId = hashSession(sessionKey);
-        lastSessionKey = sessionKey;
-      }
-
-      const nativeId = isCodex ? (record.ordinal ?? payload?.id) : record.uuid;
-      if (typeof nativeId === "string" || typeof nativeId === "number") {
-        const key = `${sessionId}:${nativeId}`;
-        if (recentIds.has(key)) continue;
-        recentIds.add(key);
-        if (recentIds.size > RECENT_IDS_LIMIT) {
-          const oldest = recentIds.values().next().value;
-          if (oldest !== undefined) recentIds.delete(oldest);
-        }
-      }
-      if (isCodex && payload?.type === "task_started") {
-        planMode = payload.collaboration_mode_kind === "plan";
-        continue;
-      }
-
-      if (typeof record.timestamp !== "string") continue;
-      const ts = Date.parse(record.timestamp);
-      if (
-        !Number.isFinite(ts) ||
-        (options.year !== undefined && new Date(ts).getFullYear() !== options.year)
-      ) {
-        continue;
-      }
-      const activities = isCodex
-        ? activitiesFromCodex(record, planMode)
-        : activitiesFromClaude(record);
-      for (const activity of activities) yield { sessionId, ts, ...activity };
-    }
-  } finally {
-    lines.close();
-    input.destroy();
-  }
+      }),
+  );
+  return detected.flat();
 }
 
 export async function* streamSessionEvents(
   options: IngestOptions = {},
-  report: Pick<IngestResult, "filesScanned" | "linesSkipped"> = {
-    filesScanned: 0,
-    linesSkipped: 0,
-  },
+  report: IngestReport = { filesScanned: 0, linesSkipped: 0 },
 ): AsyncGenerator<NormalizedEvent> {
-  const visited = new Set<string>();
-  for (const root of options.logPaths ?? defaultLogPaths()) {
-    for await (const path of jsonlFiles(root, options.logPaths === undefined)) {
-      const canonical = await realpath(path);
-      if (visited.has(canonical)) continue;
-      visited.add(canonical);
-      report.filesScanned += 1;
-      yield* readEvents(canonical, options, report);
+  const salt = randomBytes(32);
+  const createContext = (label: string): ReadContext => ({
+    salt,
+    report,
+    ...(options.year === undefined ? {} : { year: options.year }),
+    diagnose: (message) => options.onDiagnostic?.(`${label}: ${message}`),
+  });
+  if (options.logPaths && options.approvedAgents === undefined && options.sources === undefined) {
+    yield* readJsonl(options.logPaths, createContext("JSONL"));
+    return;
+  }
+
+  const approved = options.approvedAgents ?? [];
+  const sources =
+    options.sources ??
+    (options.logPaths
+      ? approved.flatMap((agent) =>
+          agent === "cursor" ? [] : (options.logPaths?.map((path) => ({ agent, path })) ?? []),
+        )
+      : await discoverSources(approved, options.onDiagnostic));
+  for (const adapter of adapters) {
+    if (!approved.includes(adapter.agent)) continue;
+    const paths = sources.filter(({ agent }) => agent === adapter.agent).map(({ path }) => path);
+    if (!paths.length) continue;
+    try {
+      yield* adapter.read(paths, createContext(adapter.agent));
+    } catch {
+      options.onDiagnostic?.(`${adapter.agent}: history could not be processed.`);
     }
   }
 }

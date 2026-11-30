@@ -12,7 +12,7 @@ function contentBlocks(value: unknown): LogObject[] {
   return Array.isArray(value) ? value.flatMap<LogObject>((item) => asObject(item) ?? []) : [];
 }
 
-function prompt(parts: string[], planMode: boolean): Activity | undefined {
+export function prompt(parts: string[], planMode?: boolean): Activity | undefined {
   const text = parts.join(" ").trim();
   if (!text) return;
 
@@ -24,10 +24,17 @@ function prompt(parts: string[], planMode: boolean): Activity | undefined {
     while (pattern.test(text)) hits += 1;
     if (hits > 0) phraseHits[key] = hits;
   }
-  return { kind: "prompt", meta: { words: text.split(/\s+/u).length, phraseHits, planMode } };
+  return {
+    kind: "prompt",
+    meta: {
+      words: text.split(/\s+/u).length,
+      phraseHits,
+      ...(planMode === undefined ? {} : { planMode }),
+    },
+  };
 }
 
-function tool(name: unknown, command: unknown): Activity {
+export function tool(name: unknown, command: unknown): Activity {
   switch (name) {
     case "EnterPlanMode":
     case "update_plan":
@@ -66,7 +73,7 @@ function tool(name: unknown, command: unknown): Activity {
   return { kind: "tool" };
 }
 
-export function activitiesFromCodex(record: LogObject, planMode: boolean): Activity[] {
+export function activitiesFromCodex(record: LogObject, planMode: boolean | undefined): Activity[] {
   const payload = asObject(record.payload);
   if (!payload) return [];
   if (record.type === "event_msg" && payload.type === "task_complete")
@@ -129,7 +136,10 @@ export function activitiesFromClaude(record: LogObject): Activity[] {
         : blocks.flatMap(({ type, text }) =>
             type === "text" && typeof text === "string" ? [text] : [],
           );
-    const activity = prompt(parts, record.permissionMode === "plan");
+    const activity = prompt(
+      parts,
+      typeof record.permissionMode === "string" ? record.permissionMode === "plan" : undefined,
+    );
     return activity ? [activity] : [];
   }
   if (record.type === "assistant" && message.role === "assistant") {
