@@ -153,6 +153,9 @@ body:has(.card-screen) {
 }
 
 .card-screen__intro {
+  display: grid;
+  align-content: center;
+  align-self: stretch;
   grid-column: 1;
   grid-row: 1;
   position: relative;
@@ -417,6 +420,7 @@ body:has(.card-screen) {
     grid-template-columns: minmax(0, 1fr);
     gap: 22px;
     max-width: 468px;
+    margin-block: 0 auto;
     padding: 10px 24px 0;
   }
 
@@ -472,6 +476,10 @@ body:has(.card-screen) {
 
   .card-screen__footer {
     padding-top: 8px;
+  }
+
+  .card-screen[data-loading] .card-screen__footer {
+    visibility: hidden;
   }
 }
 

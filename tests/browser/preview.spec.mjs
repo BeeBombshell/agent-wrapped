@@ -551,18 +551,22 @@ test("the theme follows the system until a choice is saved across CLI runs", asy
   );
 });
 
+function observeLayoutShifts(page) {
+  return page.addInitScript(() => {
+    window.layoutShifts = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (!entry.hadRecentInput) window.layoutShifts += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+}
+
 test("the reveal can be skipped, replayed, and finishes without layout shifts", async ({
   page,
 }) => {
+  await observeLayoutShifts(page);
   await withPreview(nightOwlArgs(), async (url) => {
-    await page.addInitScript(() => {
-      window.layoutShifts = 0;
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
-          if (!entry.hadRecentInput) window.layoutShifts += entry.value;
-        }
-      }).observe({ type: "layout-shift", buffered: true });
-    });
     await page.goto(url);
     const screen = page.locator(".card-screen");
     await expect(screen).toHaveAttribute("data-revealing");
@@ -598,11 +602,17 @@ test("exports the same PNG during the reveal, while floating, and in reduced-mot
   });
 });
 
-test("the loading screen shows the checker shell until the private report arrives", async ({
-  page,
-  request,
-}) => {
-  const server = `
+for (const [layout, viewport] of Object.entries({
+  desktop: { width: 1440, height: 1000 },
+  mobile: { width: 390, height: 844 },
+})) {
+  test(`the ${layout} loading screen shows a checker shell until the report arrives without shifting`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize(viewport);
+    await observeLayoutShifts(page);
+    const server = `
     import { selectArchetype } from "./dist/archetypes/index.js";
     import { preparePreview } from "./dist/cli/preview.js";
     import { createEmptyMetrics } from "./dist/metrics/index.js";
@@ -615,23 +625,32 @@ test("the loading screen shows the checker shell until the private report arrive
     }));
     console.log("Open your local card at " + url);
   `;
-  await withPreview(
-    [],
-    async (url, release) => {
-      await page.goto(url);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Preparing your card…");
-      await expect(page.locator("[data-card]")).toBeVisible();
-      await expect(page.locator("[data-card-panel]")).toBeHidden();
-      await expect(page.getByRole("button", { name: "Download PNG" })).toBeHidden();
-      expect((await request.get(new URL("/data", url).href)).status()).toBe(404);
+    await withPreview(
+      [],
+      async (url, release) => {
+        await page.goto(url);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Preparing your card…");
+        await expect(page.locator("[data-card]")).toBeVisible();
+        await expect(page.locator("[data-card-panel]")).toBeHidden();
+        await expect(page.getByRole("button", { name: "Download PNG" })).toBeHidden();
+        expect((await request.get(new URL("/data", url).href)).status()).toBe(404);
 
-      release.end("ready");
-      await expect(page.getByText("Report ready.")).toBeVisible();
-      await expect(page.locator("[data-card-panel]")).toBeVisible();
-    },
-    { nodeArgs: ["--input-type=module", "-e", server] },
-  );
-});
+        release.end("ready");
+        await expect(page.getByText("Report ready.")).toBeVisible();
+        await expect(page.locator("[data-card-panel]")).toBeVisible();
+        // Let Chromium deliver layout-shift entries for the report's first painted frame.
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(resolve));
+            }),
+        );
+        expect(await page.evaluate(() => window.layoutShifts)).toBe(0);
+      },
+      { nodeArgs: ["--input-type=module", "-e", server] },
+    );
+  });
+}
 
 test("the coverage note identifies a detected Antigravity IDE folder", async ({ page }) => {
   const home = join(fixtures, "ide-home");

@@ -143,7 +143,7 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 - The local preview captures the card with its existing CSS and embeds its three WOFF2 files as base64. The browser draws the isolated card into a 1020 × 1860 canvas. Transparent is the default from the design spec, and the backdrop version uses the preview's warm neutral background. Both versions use the documented PNG filename. No new dependencies.
 - The Playwright export checks decode both formats for all 13 cards, verify the size budget and transparency along each curve, and sample the grid and checker border. The suite also checks clipboard export and share alt text. Updated desktop and narrow preview screenshots show the new controls in `test-results/`.
 - Native Safari and post-processing on X still need live verification. Playwright WebKit covers the export flow at the engine level.
-- The four approved-artboard screenshot comparisons pass on macOS. On Linux arm64 in the Playwright container, the same comparisons differ by 2.11–2.81% on both the Phase 4 baseline and Phase 5. The export comparisons use a live reference from the same browser and OS.
+- macOS compares the four gallery screenshots directly with the approved canvas artboards. Linux Chromium renders the bundled fonts differently, so the gallery compares against reviewed Linux screenshots using the same 1% limit. The export comparisons use a live reference from the same browser and OS.
 
 ## 11. Phase 6 Card Screen and Reveal
 

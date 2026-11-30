@@ -158,15 +158,19 @@ test("card copy fits and wordmarks clear both curves at readable contrast", asyn
 });
 
 for (const [id, name] of Object.entries(approvedArtboards)) {
-  test(`${name} matches the approved canvas artboard`, async ({ page }, testInfo) => {
+  test(`${name} matches its visual reference`, async ({ page }, testInfo) => {
     const card = galleryCards(page, 1).and(page.locator(`[data-archetype="${id}"]`));
     const screenshot = await card.screenshot({
       path: testInfo.outputPath("rendered-card.png"),
       animations: "disabled",
       style: "body, body :has([data-card]) { background: white !important; }",
     });
-    const referenceUrl = new URL(`../../public/cards/Archetype · ${name}.png`, import.meta.url);
-    const reference = PNG.sync.read(await readFile(referenceUrl));
+    // Linux Chromium rasterizes the bundled fonts differently from the canvas artboards.
+    const referencePath =
+      process.platform === "linux"
+        ? testInfo.snapshotPath(`${id}.png`)
+        : new URL(`../../public/cards/Archetype · ${name}.png`, import.meta.url);
+    const reference = PNG.sync.read(await readFile(referencePath));
     const actual = PNG.sync.read(screenshot);
     expect([actual.width, actual.height]).toEqual([reference.width, reference.height]);
 
