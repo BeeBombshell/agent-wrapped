@@ -149,3 +149,8 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 
 - The preview shows a checker outline while metrics compute and labels the sources that contributed or were excluded. The manual theme preference is stored locally alongside consent settings.
 - The card screen has desktop and mobile screenshot baselines in light and dark for the Chromium runs on macOS and Linux. They cover the new layout, accent colors, and export controls. Browser tests also check that the reveal can be skipped and replayed without layout shifts, reduced motion suppresses animation, and theme and motion leave the exported PNG bytes identical.
+
+## 12. Phase 7 Privacy and QA
+
+- The export pipeline keeps only the PNG chunks needed to decode the canvas pixels, including transparency. It strips metadata before handing the image to the download or clipboard action.
+- The preview tests inspect exported PNG chunk types for all 13 archetypes. A combined fixture verifies that all four adapters contributed and checks the page, preview responses, and both download variants for planted prompt, path, URL, email, repo name, native ID, and token strings. The SQLite fixtures also carry account tokens in unrelated tables. The test injects a PNG text chunk to exercise the metadata removal and verifies that the browser makes no requests outside the preview’s loopback origin.

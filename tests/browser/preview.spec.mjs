@@ -4,9 +4,11 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { crc32 } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
+import { writePrivacyFixtures } from "../../fixtures/privacy.ts";
 
 const archetypes = [
   "night-owl",
@@ -105,6 +107,9 @@ test("the built CLI renders each fixture with four readable stats and accessible
         expect(source).not.toContain("synthetic-canary-prompt");
         expect(source).not.toContain(fixtures);
         expect(source).not.toContain('"scores"');
+        const renderedCard = await card.evaluate((element) => element.outerHTML);
+        expect(renderedCard).not.toContain("synthetic-canary-prompt");
+        expect(renderedCard).not.toContain(fixtures);
         expect(requests.every((request) => new URL(request).origin === new URL(url).origin)).toBe(
           true,
         );
@@ -191,7 +196,27 @@ async function downloadBytes(page, button, filename) {
   expect(download.suggestedFilename()).toBe(filename);
   const bytes = await readFile(await download.path());
   expect(bytes.byteLength).toBeLessThan(600 * 1024);
+  expectImageChunksOnly(bytes);
   return bytes;
+}
+
+function expectImageChunksOnly(bytes) {
+  expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  const chunks = [];
+  let offset = 8;
+  while (offset + 12 <= bytes.length) {
+    const end = offset + 12 + bytes.readUInt32BE(offset);
+    const type = bytes.toString("ascii", offset + 4, offset + 8);
+    expect(end).toBeLessThanOrEqual(bytes.length);
+    expect(["IHDR", "PLTE", "tRNS", "IDAT", "IEND"]).toContain(type);
+    chunks.push(type);
+    offset = end;
+    if (type === "IEND") break;
+  }
+  expect(offset).toBe(bytes.length);
+  expect(chunks[0]).toBe("IHDR");
+  expect(chunks).toContain("IDAT");
+  expect(chunks.at(-1)).toBe("IEND");
 }
 
 async function downloadCard(page, button, filename) {
@@ -365,6 +390,86 @@ test.describe("card export", () => {
       },
     );
   });
+});
+
+test("keeps all four histories and PNG metadata private throughout the preview @export", async ({
+  page,
+  context,
+}) => {
+  const { args, canaries } = await writePrivacyFixtures(fixtures);
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+
+  // Simulate a browser encoder adding a valid tEXt chunk before IEND.
+  const text = Buffer.from(`Comment\0${canaries.join(" ")}`);
+  const chunk = Buffer.alloc(text.length + 12);
+  chunk.writeUInt32BE(text.length);
+  chunk.write("tEXt", 4);
+  text.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, 8 + text.length)), 8 + text.length);
+  await page.addInitScript(
+    (metadata) => {
+      const toBlob = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (callback, ...options) {
+        toBlob.call(
+          this,
+          (blob) => {
+            if (blob?.type !== "image/png") {
+              callback(blob);
+              return;
+            }
+            callback(
+              new Blob([blob.slice(0, -12), new Uint8Array(metadata), blob.slice(-12)], {
+                type: blob.type,
+              }),
+            );
+          },
+          ...options,
+        );
+      };
+    },
+    [...chunk],
+  );
+
+  await withPreview(
+    args,
+    async (url) => {
+      const origin = new URL(url).origin;
+      const externalRequests = [];
+      const previewResponses = [];
+      await context.route("**/*", (route) => {
+        const target = route.request().url();
+        if (new URL(target).origin === origin) return route.continue();
+        externalRequests.push(target);
+        return route.abort();
+      });
+      page.on("websocket", (socket) => externalRequests.push(socket.url()));
+      page.on("response", (response) => {
+        if (response.url() === url || response.url() === `${url}/data`)
+          previewResponses.push(response.text());
+      });
+
+      await page.goto(url);
+      await expect(page.locator(".card-screen__coverage")).toHaveText(
+        "Based on Antigravity CLI, Claude, Codex, Cursor desktop.",
+      );
+      const savedTheme = page.waitForResponse(`${url}/theme/dark`);
+      await page.getByRole("button", { name: "Dark mode" }).click();
+      expect((await savedTheme).status()).toBe(204);
+      const filename = "agent-wrapped-2026-hatchling.png";
+      const transparent = await downloadBytes(page, "Download PNG", filename);
+      await page.getByText("More options", { exact: true }).click();
+      const backdrop = await downloadBytes(page, "Download with backdrop", filename);
+      const outputs = [await page.content(), ...(await Promise.all(previewResponses))];
+      for (const canary of canaries) {
+        for (const output of outputs)
+          expect(output.toLowerCase()).not.toContain(canary.toLowerCase());
+        expect(transparent.includes(canary)).toBe(false);
+        expect(backdrop.includes(canary)).toBe(false);
+      }
+      expect(externalRequests).toEqual([]);
+    },
+    { config: "config-privacy" },
+  );
 });
 
 function contrast(a, b) {

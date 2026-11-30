@@ -1,6 +1,7 @@
 import cardCss from "../design/card.css?raw";
 import fontsCss from "../design/fonts.css?raw";
 import { EXPORT_SPEC } from "./index.js";
+import { stripPngMetadata } from "./png.js";
 
 const fontUrls = import.meta.glob<string>("../design/fonts/*.woff2", {
   eager: true,
@@ -51,10 +52,11 @@ export async function captureCard(card: HTMLElement, withBackdrop = false): Prom
   }
   context.drawImage(image, 0, 0);
 
-  return new Promise((resolve, reject) => {
+  const png = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
       else reject(new Error("Could not encode PNG"));
     }, "image/png");
   });
+  return stripPngMetadata(png);
 }

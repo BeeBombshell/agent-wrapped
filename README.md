@@ -112,8 +112,9 @@ Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONF
 | **3. Design System & Mascots** | Tokens, 13 shapes, SVG expression kit & mascots, `/gallery` | Pixel-verified cards, >= 4.5:1 contrast, wordmark clearance | Complete |
 | **4. Data-to-Card Integration** | Formatting, zero/edge fallbacks, CLI -> local browser flow | `agent-wrapped` renders a card from approved local history | Complete |
 | **5. Export & Share** | 3× transparent PNG, backdrop PNG, clipboard and alt text | Cross-browser Playwright alpha=0 corner test (< 600 KB) | Implemented, Safari and X checks pending |
-| **6. Reveal & Story (Optional)** | Reduced-motion-safe animation & story screens | Post-v1 enhancement | Optional |
-| **7. Privacy QA & Launch** | Canary leak audit, PNG metadata strip, zero-network check | Release-ready CLI & screenshots | Planned |
+| **6. Card Screen & Reveal** | Responsive layout, remembered themes, reduced-motion support | Local card screen with a skippable reveal | Implemented, device performance check pending |
+| **6B. Story Viewer** | Swipeable recap | Post-v1 enhancement | Optional |
+| **7. Privacy QA & Launch** | Canary leak audit, PNG metadata strip, zero external requests | Release-ready CLI & screenshots | In progress |
 
 ---
 
@@ -121,4 +122,5 @@ Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONF
 
 - `/ingest` retains only word counts and fixed allowlist counts from prompt text (`please`, `thanks`, `sorry`, `continue`, `areYouSure`, `why`).
 - The optional `@handle` comes from `--handle` and is capped at 20 characters.
-- Phase 7 will enforce automated canary-string audits across rendered DOM and exported PNG metadata, plus Playwright zero-network-request assertions.
+- The preview sends requests only to the CLI’s loopback server on your machine. Agent Wrapped strips metadata from the PNG before download or clipboard export.
+- The browser tests check synthetic histories from all four adapters for leaks in the preview and downloads, and check that the preview and download flow makes no external requests.
