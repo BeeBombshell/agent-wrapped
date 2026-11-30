@@ -17,6 +17,7 @@ test-results/
 *.png
 !public/cards/*.png
 !docs/**/*.png
+!tests/browser/*-snapshots/*.png
 !fixtures/**/*.png
 
 # Regenerable synthetic logs
