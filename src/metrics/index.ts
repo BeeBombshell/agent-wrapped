@@ -232,12 +232,16 @@ function createMetricsAccumulator(year: number, legacy = false) {
     const hour = local.getHours();
     if (legacy || !event.captureGaps?.includes("timing")) hours[hour] = (hours[hour] ?? 0) + 1;
 
-    const key = `${event.provider}:${event.sessionId}`;
+    const provider =
+      event.provider === "antigravity"
+        ? (`antigravity-${event.surface ?? "cli"}` as const)
+        : event.provider;
+    const key = `${provider}:${event.sessionId}`;
     let session = sessions.get(key);
     if (!session || event.ts - session.last >= IDLE_LIMIT) {
       if (session) closeSession(session);
       session = {
-        provider: event.provider,
+        provider,
         first: event.ts,
         last: event.ts,
         firstPromptSeen: false,

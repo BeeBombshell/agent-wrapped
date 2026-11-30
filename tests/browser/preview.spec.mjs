@@ -641,7 +641,9 @@ test("the coverage note identifies a detected Antigravity IDE folder", async ({ 
     ["--agent", "antigravity"],
     async (url) => {
       await page.goto(url);
-      await expect(page.getByText("Excluded sources: Antigravity IDE.")).toBeVisible();
+      await expect(
+        page.getByText("Excluded sources: Antigravity IDE (experimental)."),
+      ).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("You’re a Hatchling.");
     },
     { home },

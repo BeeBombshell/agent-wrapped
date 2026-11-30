@@ -1,10 +1,8 @@
 #!/usr/bin/env node
-import { stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { selectArchetype } from "../archetypes/index.js";
 import { summarizeArchetype } from "../archetypes/summary.js";
+import { discoverAntigravityLocalSources } from "../ingest/adapters/antigravity.js";
 import {
   AGENTS,
   type Agent,
@@ -21,22 +19,9 @@ import {
 } from "../metrics/index.js";
 import { approveSources } from "./consent.js";
 import { PreviewError, preparePreview } from "./preview.js";
+import { SOURCE_LABELS, sourceProvider } from "./sources.js";
 
 const VERSION = "0.1.0";
-const SOURCE_LABELS: Record<Agent, string> = {
-  codex: "Codex",
-  claude: "Claude",
-  cursor: "Cursor desktop",
-  antigravity: "Antigravity CLI",
-};
-
-async function hasAntigravityIdeFolder(): Promise<boolean> {
-  const folder = join(homedir(), ".gemini", "antigravity", "conversations");
-  return stat(folder).then(
-    (info) => info.isDirectory(),
-    () => false,
-  );
-}
 
 class UsageError extends Error {}
 
@@ -53,7 +38,7 @@ Options:
   --agent <name>           Filter to an agent (repeatable)
                            Supported agents: ${AGENTS.join(", ")}
   --logs <agent=path>      Read only the specified typed sources (repeatable)
-                           Antigravity requires an explicit CLI database or directory
+  --choose-sources        Review which detected sources to include (interactive)
   --approve-agent <name>   Remember permission to read an agent locally (repeatable)
   --deny-agent <name>      Remember a decision to deny access (repeatable)
   --handle <name>          Include an optional handle on the card (20 characters)
@@ -86,6 +71,7 @@ async function main(): Promise<void> {
       year: { type: "string" },
       logs: { type: "string", multiple: true },
       agent: { type: "string", multiple: true },
+      "choose-sources": { type: "boolean" },
       "approve-agent": { type: "string", multiple: true },
       "deny-agent": { type: "string", multiple: true },
       "legacy-json": { type: "boolean" },
@@ -116,18 +102,38 @@ async function main(): Promise<void> {
   if (grants.some((agent) => revocations.includes(agent))) {
     throw new UsageError("Choose either --approve-agent or --deny-agent for each agent.");
   }
+  const choose = values["choose-sources"] === true;
+  if (choose && (!process.stdin.isTTY || !process.stderr.isTTY)) {
+    throw new UsageError("--choose-sources requires an interactive terminal.");
+  }
+  if (choose && (grants.length || revocations.length)) {
+    throw new UsageError("Use --choose-sources without the agent permission flags.");
+  }
 
   const explicitSources = values.logs
     ?.map(typedLog)
     .filter(({ agent }) => !agents || agents.includes(agent));
   const previewPage = preview ? await preparePreview() : undefined;
   const onDiagnostic = (message: string) => console.error(message);
-  const sources = explicitSources ?? (await discoverSources(agents, onDiagnostic));
-  const approvedAgents = await approveSources(sources, grants, revocations);
+  let sources = explicitSources;
+  if (sources === undefined) {
+    const [discovered, antigravityPaths] = await Promise.all([
+      discoverSources(agents, onDiagnostic),
+      !agents || agents.includes("antigravity") ? discoverAntigravityLocalSources() : [],
+    ]);
+    sources = [
+      ...discovered,
+      ...antigravityPaths.map((path): LogSource => ({ agent: "antigravity", path })),
+    ];
+  }
+  const includedSources = await approveSources(sources, grants, revocations, {
+    explicit: explicitSources !== undefined,
+    choose,
+  });
   const events = streamSessionEvents({
     year,
-    sources,
-    approvedAgents,
+    sources: includedSources,
+    approvedAgents: [...new Set(includedSources.map(({ agent }) => agent))],
     onDiagnostic,
     legacy: values["legacy-json"] === true,
   });
@@ -143,21 +149,18 @@ async function main(): Promise<void> {
     };
     const placeholder = toPreview(createEmptyMetrics(year));
     const url = await previewPage(placeholder, async () => {
-      const [metrics, ideFolder] = await Promise.all([
-        computeStreamingMetrics(events, year),
-        explicitSources === undefined && (!agents || agents.includes("antigravity"))
-          ? hasAntigravityIdeFolder()
-          : false,
-      ]);
-      const included = metrics.providers.map((agent) => SOURCE_LABELS[agent]);
-      const excluded = AGENTS.filter(
-        (agent) =>
-          sources.some((source) => source.agent === agent) && !approvedAgents.includes(agent),
-      ).map((agent) => SOURCE_LABELS[agent]);
-      if (ideFolder) excluded.push("Antigravity IDE");
+      const metrics = await computeStreamingMetrics(events, year);
+      const included = metrics.providers.map((provider) => SOURCE_LABELS[provider]);
+      const approved = new Set(includedSources.map(sourceProvider));
+      const excluded = new Set(
+        sources
+          .map(sourceProvider)
+          .filter((provider) => !approved.has(provider))
+          .map((provider) => SOURCE_LABELS[provider]),
+      );
       const coverage = [
         included.length ? `Based on ${included.join(", ")}.` : "",
-        excluded.length ? `Excluded sources: ${excluded.join(", ")}.` : "",
+        excluded.size ? `Excluded sources: ${[...excluded].join(", ")}.` : "",
       ]
         .filter(Boolean)
         .join(" ");

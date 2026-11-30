@@ -1,8 +1,8 @@
-import { homedir } from "node:os";
 import { readdir, realpath, stat } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { homedir } from "node:os";
+import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { type Adapter, hashId, IngestError, type ReadContext } from "../adapter.js";
+import { type Adapter, hashId, IngestError, type ReadContext, recordLoss } from "../adapter.js";
 import { orderEvents } from "../order.js";
 import { prompt } from "../records.js";
 import { readSnapshot } from "../sqlite.js";
@@ -11,9 +11,8 @@ import type { CaptureGap, NormalizedEvent, Surface } from "../types.js";
 // Observed in CLI trajectories (agy 1.5.15, 1.5.20) and IDE threads (T3 Code / AGY IDE).
 // Both surfaces share the same SQLite schema (trajectory_meta + steps) and step format.
 const CLI_SOURCE = 17;
-// IDE (T3 Code / AGY IDE) threads observed with source=17 and trajectory_type=4 — same as CLI.
-// The cascade_id equals the conversation UUID (and the .db filename).
-const IDE_SOURCE = 17; // same value; surface is disambiguated by discover() path, not by source field
+const STANDALONE_IDE_SOURCES = new Set([1, 22]);
+const STANDALONE_IDE_PATH = join(".gemini", "antigravity", "conversations");
 const ROOT_TRAJECTORY = 4;
 const USER_INPUT = 14;
 const AGENT_RESPONSE = 15;
@@ -123,6 +122,15 @@ function toolKind(metadata: Uint8Array): NormalizedEvent["kind"] | undefined {
   }
 }
 
+function t3Prompt(text: string): string {
+  if (!/^\s*<t3_code_instructions>/u.test(text)) return text;
+  const request = text.match(/<user_request>([\s\S]*?)<\/user_request>/u)?.[1];
+  return (request ?? text).replace(
+    /<(t3_code_instructions|runtime_info|workspace_folders|assistant_citations)>[\s\S]*?<\/\1>/gu,
+    "",
+  );
+}
+
 function* databaseRecords(database: DatabaseSync, context: ReadContext, surface: Surface) {
   const tables = database
     .prepare(
@@ -135,12 +143,16 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext, surface:
     .prepare("SELECT cascade_id, trajectory_type, source FROM main.trajectory_meta LIMIT 2")
     .all();
   const identity = identities[0];
+  const knownSource =
+    surface === "standalone-ide"
+      ? typeof identity?.source === "number" && STANDALONE_IDE_SOURCES.has(identity.source)
+      : identity?.source === CLI_SOURCE;
   if (
     identities.length !== 1 ||
     typeof identity?.cascade_id !== "string" ||
     !UUID.test(identity.cascade_id) ||
     identity.trajectory_type !== ROOT_TRAJECTORY ||
-    identity.source !== CLI_SOURCE
+    !knownSource
   )
     throw unsupported;
 
@@ -155,19 +167,23 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext, surface:
   const events: Array<{ event: NormalizedEvent; id: string; position: number }> = [];
   const gaps = new Set<CaptureGap>();
   let skipped = 0;
+  let unrecognizedSteps = 0;
+  let hasDatedSteps = false;
   let unclassifiedTools = false;
   for (const row of steps.iterate(MAX_BLOB_BYTES, USER_INPUT, MAX_BLOB_BYTES)) {
     const position = row.idx;
     const step = row.step_type;
+    const knownStep =
+      step === USER_INPUT ||
+      step === AGENT_RESPONSE ||
+      step === TOOL_CALL ||
+      (step === IDE_ACTIVITY && surface !== "standalone-ide");
     if (
       typeof position !== "number" ||
       !Number.isSafeInteger(position) ||
       position < 0 ||
       row.step_format !== 0 ||
-      (step !== USER_INPUT &&
-        step !== AGENT_RESPONSE &&
-        step !== TOOL_CALL &&
-        step !== IDE_ACTIVITY)
+      (!knownStep && (surface !== "standalone-ide" || typeof step !== "number"))
     ) {
       skipped += 1;
       for (const gap of ALL_GAPS) gaps.add(gap);
@@ -190,7 +206,15 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext, surface:
         if (step === TOOL_CALL) gaps.add("tools");
         continue;
       }
+      if (knownStep) hasDatedSteps = true;
       if (context.year !== undefined && new Date(ts).getFullYear() !== context.year) continue;
+      if (!knownStep) {
+        // Standalone histories contain additional step types with unverified meanings.
+        // Measure recognized activity and report that tool coverage is incomplete.
+        unrecognizedSteps += 1;
+        gaps.add("tools");
+        continue;
+      }
 
       const event: NormalizedEvent = {
         provider: "antigravity",
@@ -204,7 +228,11 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext, surface:
         const input =
           row.prompt_payload instanceof Uint8Array ? message(row.prompt_payload, 19) : undefined;
         const text = input && message(input, 2);
-        const activity = text && prompt([UTF8.decode(text)]);
+        const decoded = text && UTF8.decode(text);
+        const activity =
+          decoded === undefined
+            ? undefined
+            : prompt([surface === "ide" && !context.legacy ? t3Prompt(decoded) : decoded]);
         event.kind = "prompt";
         if (activity?.meta) event.meta = activity.meta;
         else {
@@ -235,6 +263,12 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext, surface:
       for (const gap of ALL_GAPS) gaps.add(gap);
     }
   }
+  if (unrecognizedSteps) {
+    context.report.linesSkipped += unrecognizedSteps;
+    context.diagnose(
+      "some standalone IDE step types were unrecognized and tool coverage is incomplete.",
+    );
+  }
   if (skipped) {
     context.report.linesSkipped += skipped;
     context.diagnose(
@@ -242,6 +276,7 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext, surface:
     );
   }
   if (unclassifiedTools) context.diagnose(`some ${surface} tool activity could not be classified.`);
+  if (gaps.size && !hasDatedSteps) recordLoss(context, `antigravity-${surface}`, gaps);
   const captureGaps = [...gaps];
   for (const record of events) {
     if (captureGaps.length) record.event.captureGaps = captureGaps;
@@ -308,6 +343,7 @@ async function* sourcesForDir(
       files = [root];
     }
   } catch {
+    recordLoss(context, `antigravity-${surface}`);
     context.diagnose(`the ${surface} history source could not be opened.`);
     return;
   }
@@ -315,6 +351,7 @@ async function* sourcesForDir(
     if (visited.has(file)) continue;
     visited.add(file);
     if (extname(file) !== ".db") {
+      recordLoss(context, `antigravity-${surface}`);
       context.diagnose(
         `the ${surface} history source must be a .db file or a conversations directory.`,
       );
@@ -323,6 +360,7 @@ async function* sourcesForDir(
     try {
       yield* readAndYieldDb(file, context, surface);
     } catch (error) {
+      recordLoss(context, `antigravity-${surface}`);
       context.diagnose(
         error instanceof IngestError
           ? error.message
@@ -332,19 +370,56 @@ async function* sourcesForDir(
   }
 }
 
-/** Determine the surface for a given resolved path.
- *  Paths under ~/.t3/.../antigravity-acp/conversations/ are IDE threads.
- *  Everything else is treated as CLI (explicit import). */
-function surfaceForPath(resolvedPath: string): Surface {
-  const acp = join("antigravity-acp", "conversations");
-  return resolvedPath.includes(acp) ? "ide" : "cli";
+export async function discoverAntigravityLocalSources(): Promise<string[]> {
+  const candidates = [
+    join(homedir(), ".gemini", "antigravity-cli", "conversations"),
+    join(homedir(), STANDALONE_IDE_PATH),
+  ];
+  const detected = await Promise.all(
+    candidates.map((path) =>
+      stat(path).then(
+        (info) => info.isDirectory(),
+        () => false,
+      ),
+    ),
+  );
+  return candidates.filter((_, index) => detected[index]);
+}
+
+export function antigravitySurface(path: string): Surface {
+  const resolved = resolve(path);
+  const directory = extname(resolved) === ".db" ? dirname(resolved) : resolved;
+  if (directory.endsWith(`${sep}${STANDALONE_IDE_PATH}`)) return "standalone-ide";
+  if (basename(directory) === "conversations" && basename(dirname(directory)) === "antigravity-acp")
+    return "ide";
+  return "cli";
 }
 
 async function* sources(paths: readonly string[], context: ReadContext) {
   const visited = new Set<string>();
-  for (const path of paths) {
-    const surface = surfaceForPath(path);
-    yield* sourcesForDir(path, context, surface, visited);
+  const standaloneDiagnostics = new Set<string>();
+  const standaloneContext: ReadContext = {
+    ...context,
+    diagnose(message) {
+      if (standaloneDiagnostics.has(message)) return;
+      standaloneDiagnostics.add(message);
+      context.diagnose(message);
+    },
+  };
+  // An explicitly imported copy can share an identity with the discovered IDE original.
+  const ordered = context.legacy
+    ? paths
+    : [...paths].sort((left, right) =>
+        antigravitySurface(right).localeCompare(antigravitySurface(left)),
+      );
+  for (const path of ordered) {
+    const surface = antigravitySurface(path);
+    yield* sourcesForDir(
+      path,
+      surface === "standalone-ide" ? standaloneContext : context,
+      surface,
+      visited,
+    );
   }
 }
 
@@ -361,10 +436,7 @@ export const antigravityAdapter: Adapter = {
   },
   read: (paths, context) => orderEvents(sources(paths, context)),
   diagnose: () =>
-    [
-      "Antigravity CLI conversation databases (explicit import)",
-      _ideDiag,
-    ]
+    ["Antigravity CLI and experimental standalone IDE databases (explicit import)", _ideDiag]
       .filter(Boolean)
       .join("; "),
 };

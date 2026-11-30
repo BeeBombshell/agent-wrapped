@@ -2,7 +2,7 @@ import type { PhraseKey } from "../metrics/types.js";
 
 export const AGENTS = ["codex", "claude", "cursor", "antigravity"] as const;
 export type Agent = (typeof AGENTS)[number];
-export type Provider = Agent;
+export type Provider = Exclude<Agent, "antigravity"> | `antigravity-${Surface}`;
 
 export function isAgent(value: string): value is Agent {
   return AGENTS.some((agent) => agent === value);
@@ -36,14 +36,15 @@ export type CaptureGap = "timing" | "prompts" | "tools";
 
 /** The surface (runtime) on which the session took place.
  *  - 'cli': terminal/CLI process (e.g. `agy`, `claude`, `codex`)
- *  - 'ide': IDE thread (e.g. T3 Code / Antigravity IDE, Cursor desktop)
+ *  - 'ide': IDE thread stored by T3 Code
+ *  - 'standalone-ide': thread stored by the standalone Antigravity IDE
  *  Used for coverage tracking and deduplication; two sessions on the same
  *  calendar day across surfaces still count as one active day. */
-export type Surface = "cli" | "ide";
+export type Surface = "cli" | "ide" | "standalone-ide";
 
 /** Privacy-safe activity. The collector never receives native IDs or user content. */
 export interface NormalizedEvent {
-  provider: Provider;
+  provider: Agent;
   /** Surface where the session was initiated. Undefined means 'cli' for legacy events. */
   surface?: Surface;
   sessionId: string;
