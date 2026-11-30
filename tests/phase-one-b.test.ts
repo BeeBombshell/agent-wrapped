@@ -250,6 +250,38 @@ describe("Phase 1B", () => {
     }
   });
 
+  it("counts wholly undated and malformed Cursor conversations against coverage", async () => {
+    const path = join(root, "history.vscdb");
+    const database = cursorFixture(path);
+    const insert = database.prepare("INSERT INTO cursorDiskKV VALUES (?, ?)");
+    insert.run("composerData:invalid", "{");
+    insert.run(
+      "composerData:undated",
+      JSON.stringify({
+        composerId: "undated",
+        conversation: [{ bubbleId: "1", type: 1, text: "Please continue" }],
+      }),
+    );
+    database.close();
+
+    const { stdout, stderr } = await stats("--approve-agent", "cursor", "--logs", `cursor=${path}`);
+    expect(stderr).toContain("lacked timestamps");
+    expect(JSON.parse(stdout)).toMatchObject({
+      sessions: 1,
+      conversations: 1,
+      avgPromptWords: 2,
+      acceptRate: null,
+      rejectRate: null,
+      revertRate: null,
+      coverage: {
+        hours: { cursor: 1 / 3 },
+        avgPromptWords: { cursor: 1 / 3 },
+        testRuns: { cursor: 1 / 2 },
+      },
+      unavailable: expect.arrayContaining(["hours", "avgPromptWords", "testRuns"]),
+    });
+  });
+
   it("isolates a locked database and an unsupported database from other sources", async () => {
     const locked = join(root, `${pathCanary}-locked.vscdb`);
     const changed = join(root, `${pathCanary}-unknown.vscdb`);

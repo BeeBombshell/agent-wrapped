@@ -2,7 +2,14 @@ import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { type Adapter, hashId, IngestError, type ReadContext, timestamp } from "../adapter.js";
+import {
+  type Adapter,
+  hashId,
+  IngestError,
+  type ReadContext,
+  recordLoss,
+  timestamp,
+} from "../adapter.js";
 import { orderEvents } from "../order.js";
 import { asObject, prompt, tool } from "../records.js";
 import { fingerprint, readSnapshot } from "../sqlite.js";
@@ -89,6 +96,7 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext) {
         !Array.isArray(composer.conversation))
     ) {
       unknownRecords += 1;
+      recordLoss(context, "cursor");
       continue;
     }
     composersRecognized += 1;
@@ -148,6 +156,9 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext) {
         position: headerPositions.get(id) ?? positionAfterHeaders++,
       });
     }
+    if (gaps.size && !events.length && ![...bubbles.values()].some(({ ts }) => ts !== undefined)) {
+      recordLoss(context, "cursor", gaps);
+    }
     const captureGaps = [...gaps];
     for (const item of events) {
       if (captureGaps.length) item.event.captureGaps = captureGaps;
@@ -155,7 +166,8 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext) {
     }
   }
   if (composersSeen && !composersRecognized) {
-    throw new IngestError("the Cursor conversation schema is unsupported.");
+    context.diagnose("the Cursor conversation schema is unsupported.");
+    return;
   }
   if (missingTimestamps || unknownRecords) {
     context.diagnose(
@@ -176,6 +188,7 @@ async function* sources(paths: readonly string[], context: ReadContext) {
         return databaseRecords(database, context);
       });
     } catch (error) {
+      recordLoss(context, "cursor");
       context.diagnose(
         error instanceof IngestError
           ? error.message

@@ -169,7 +169,7 @@ describe("phase two archetype scoring", () => {
           why: Math.floor(random() * sessions),
         },
         unavailable: baseline.unavailable.filter(
-          (metric) => metric !== "sessions" && random() < 0.14,
+          (metric) => metric !== "sessions" && metric !== "conversations" && random() < 0.14,
         ),
       };
       const result = selectArchetype(metrics);

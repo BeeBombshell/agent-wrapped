@@ -76,7 +76,7 @@ describe("Phase 1 ingestion", () => {
     expect(ingested.events.map(({ kind }) => kind)).toEqual(["prompt", "commit", "activity"]);
     expect(JSON.stringify(ingested.events)).not.toContain(canary);
     const metrics = await computeStreamingMetrics(streamSessionEvents(options), 2026);
-    expect(metrics).toEqual(computeMetrics(ingested.events, 2026));
+    expect(metrics).toEqual(computeMetrics(ingested.events, 2026, ingested));
     expect(metrics).toMatchObject({
       sessions: 1,
       hours: 0.5,
@@ -90,6 +90,90 @@ describe("Phase 1 ingestion", () => {
       phrases: { please: 2, why: 1, areYouSure: 1 },
     });
     expect(JSON.stringify(metrics)).not.toContain(canary);
+  });
+
+  it("uses native Codex completions once and falls back to older turns", async () => {
+    const log = join(root, "modern.jsonl");
+    const timestamp = "2026-01-03T02:00:00Z";
+    const completed = (ordinal: number, item: object) => ({
+      timestamp,
+      ordinal,
+      type: "event_msg",
+      payload: { type: "item_completed", item },
+    });
+    const call = (ordinal: number, name: string, input: string, call_id: string) => ({
+      timestamp,
+      ordinal,
+      type: "response_item",
+      payload: { type: "custom_tool_call", name, input, call_id },
+    });
+    const start = { type: "event_msg", payload: { type: "task_started" } };
+    const records = [
+      start,
+      {
+        ...codexPrompt(timestamp, 2, "Please continue"),
+        metadata: { client_authored: false },
+      },
+      completed(3, {
+        type: "UserMessage",
+        id: "prompt",
+        content: [{ type: "text", text: "Please continue" }],
+      }),
+      completed(4, {
+        type: "UserMessage",
+        id: "prompt",
+        content: [{ type: "text", text: "Please continue" }],
+      }),
+      call(5, "functions.exec", "pnpm test", "wrapper"),
+      completed(6, {
+        type: "CommandExecution",
+        status: "failed",
+        id: "test",
+        command: ["/bin/zsh", "-lc", "cd project && pnpm exec playwright test"],
+      }),
+      completed(7, {
+        type: "CommandExecution",
+        status: "completed",
+        id: "read",
+        command: ["/bin/sh", "-c", "cat <<'EOF'\npnpm test\nEOF"],
+      }),
+      call(8, "apply_patch", "*** Begin Patch\n*** Add File: path\n+new\n*** End Patch", "patch"),
+      completed(9, {
+        type: "FileChange",
+        status: "completed",
+        id: "file",
+        call_id: "patch",
+        changes: {
+          [canary]: {
+            type: "update",
+            unified_diff: "--- a/path\n+++ b/path\n@@ -1 +1,2 @@\n-old\n+++new\n+line\n",
+          },
+          added: { type: "add", content: "a\nb\n" },
+          deleted: { type: "delete", content: "removed\n" },
+        },
+      }),
+      start,
+      codexPrompt(timestamp, 11, "Why now?"),
+    ];
+    await writeFile(log, records.map((record) => JSON.stringify(record)).join("\n"));
+    const result = await ingestSessionLogs({ logPaths: [log], year: 2026 });
+    expect(result.events.map(({ kind }) => kind)).toEqual([
+      "prompt",
+      "test",
+      "read",
+      "edit",
+      "prompt",
+    ]);
+    expect(computeMetrics(result.events, 2026, result)).toMatchObject({
+      sessions: 1,
+      conversations: 1,
+      testRuns: 1,
+      avgDiffLines: 6,
+      filesPerChange: 3,
+      netLines: 2,
+      phrases: { please: 1, continue: 1, why: 1 },
+    });
+    expect(JSON.stringify(result)).not.toContain(canary);
   });
 
   it("recognizes Claude text blocks and tool use, and excludes tool results and timestamps outside the year", async () => {

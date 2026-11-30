@@ -124,7 +124,13 @@ async function main(): Promise<void> {
   const onDiagnostic = (message: string) => console.error(message);
   const sources = explicitSources ?? (await discoverSources(agents, onDiagnostic));
   const approvedAgents = await approveSources(sources, grants, revocations);
-  const events = streamSessionEvents({ year, sources, approvedAgents, onDiagnostic });
+  const events = streamSessionEvents({
+    year,
+    sources,
+    approvedAgents,
+    onDiagnostic,
+    legacy: values["legacy-json"] === true,
+  });
   if (values["legacy-json"]) {
     console.log(JSON.stringify(await computeLegacyMetrics(events, year), null, 2));
     return;
@@ -161,7 +167,19 @@ async function main(): Promise<void> {
     return;
   }
 
-  console.log(JSON.stringify(await computeStreamingMetrics(events, year), null, 2));
+  const metrics = await computeStreamingMetrics(events, year);
+  console.log(
+    JSON.stringify(
+      {
+        ...metrics,
+        acceptRate: null,
+        rejectRate: null,
+        revertRate: null,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 main().catch((error: NodeJS.ErrnoException) => {

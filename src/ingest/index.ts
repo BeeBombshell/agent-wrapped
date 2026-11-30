@@ -17,6 +17,7 @@ export type {
   EventKind,
   EventMeta,
   IngestOptions,
+  IngestReport,
   IngestResult,
   LogSource,
   NormalizedEvent,
@@ -55,14 +56,22 @@ export async function discoverSources(
   return detected.flat();
 }
 
-export async function* streamSessionEvents(
+export function streamSessionEvents(
   options: IngestOptions = {},
   report: IngestReport = { filesScanned: 0, linesSkipped: 0 },
+): AsyncGenerator<NormalizedEvent> & { readonly report: IngestReport } {
+  return Object.assign(readSessionEvents(options, report), { report });
+}
+
+async function* readSessionEvents(
+  options: IngestOptions,
+  report: IngestReport,
 ): AsyncGenerator<NormalizedEvent> {
   const salt = randomBytes(32);
   const createContext = (label: string): ReadContext => ({
     salt,
     report,
+    ...(options.legacy ? { legacy: true } : {}),
     ...(options.year === undefined ? {} : { year: options.year }),
     diagnose: (message) => options.onDiagnostic?.(`${label}: ${message}`),
   });

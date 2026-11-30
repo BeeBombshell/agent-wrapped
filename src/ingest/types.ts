@@ -62,6 +62,7 @@ export interface IngestOptions {
   year?: number;
   sources?: readonly LogSource[];
   approvedAgents?: readonly Agent[];
+  legacy?: boolean;
   // Legacy programmatic JSONL import.
   logPaths?: string[];
   onDiagnostic?: (message: string) => void;
@@ -70,6 +71,7 @@ export interface IngestOptions {
 export interface IngestReport {
   filesScanned: number;
   linesSkipped: number;
+  missing?: Partial<Record<Provider, Partial<Record<CaptureGap, number>>>>;
 }
 
 export interface IngestResult extends IngestReport {
