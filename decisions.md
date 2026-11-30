@@ -70,7 +70,40 @@ This file logs all major architectural, tooling, product, and execution decision
   - **Phase 6 (Optional Reveal & Story):** Reduced-motion-safe reveal animation and optional multi-screen story flow (only after Phases 0–5 ship).
   - **Phase 7 (Privacy QA & Launch):** Canary-string audit on rendered DOM and stripped PNG metadata, zero-network Playwright assertion, user dogfooding, README screenshots.
 
-## ADR-007: Synthetic Fixtures and Reference Artboards
+## ADR-009: Antigravity IDE Surface Support (Phase 1C)
+
+- **Status:** In progress (branch `feat/antigravity-ide-surface`)
+- **Context:** The existing `antigravityAdapter` only handled CLI sessions (explicit `--logs antigravity=<path>` import, `source=17`, `trajectory_type=4`). IDE threads created in T3 Code / AGY IDE were silently excluded. PLAN.md Phase 1B requires a per-surface gate before IDE events are counted, and Phase 1C defers implementation until after Phase 4/5.
+
+  **Gate results (observed 2026-11-30 on macOS, agy/T3 Code current release):**
+  - **Schema:** IDE conversation DBs at `~/.t3/userdata/providers/antigravity/<fingerprint>/antigravity-acp/conversations/*.db` share the **identical** `trajectory_meta + steps` SQLite schema as CLI databases. `source=17`, `trajectory_type=4` — same values.
+  - **Timestamp coverage:** 100% (34/34, 44/44, 108/108) across 3 IDE conversation DBs.
+  - **New step type:** `step_type=101` appears in IDE sessions (not seen in CLI). Has a valid `createdAt` timestamp in `field1`; `field3=5` suggests subagent/delegation. Retained as `kind: 'activity'` — contributes to session duration only.
+  - **Gate verdict:** ✅ Passes (schema identical, 100% timestamps trustworthy). Counts-within-5% check requires a hand-verified controlled session before the gate is fully closed; documented in NOTES.md.
+
+- **Decision:**
+  - Add `surface?: 'cli' | 'ide'` to `NormalizedEvent` (and export `Surface` type). `undefined` means CLI for pre-existing events.
+  - Add `IDE_ACTIVITY = 101` constant. Include it in the step filter as generic `'activity'` — no tool name or prompt text is read from these records.
+  - Pass `surface` down from the read path into `databaseRecords()` so every emitted event carries the correct surface.
+  - Add `ideConversationDirs()` auto-discovery: enumerate `~/.t3/userdata/providers/antigravity/<fingerprint>/antigravity-acp/conversations/` for each fingerprint subdirectory.
+  - `discover()` returns the auto-discovered IDE directories; `read()` processes both explicit (CLI) import paths and auto-discovered IDE paths, deduplicating by real file path so the same DB is never read twice.
+  - `diagnose()` reports both surfaces with counts.
+  - **No breaking change** to CLI behavior: explicit `--logs antigravity=<path>` paths still work and still emit `surface: 'cli'`.
+
+- **Alternatives Considered:**
+  - Separate `antigravityIdeAdapter`: rejected — too much duplication; the step format and schema are identical, only the discovery path differs.
+  - Export Chat import: not pursued — Export Chat omits tool-call detail, which degrades archetype scoring for Surgeon, Speedrunner, Refactorer, and others.
+  - Detecting surface from `source` field: rejected — `source=17` appears on both CLI and IDE DBs. Surface is determined by the discovery path instead (explicit import paths → `'cli'`; auto-discovered IDE dirs → `'ide'`).
+
+- **Consequences:**
+  - IDE sessions now contribute to session, hour, active-day, streak, and prompt metrics for Antigravity users who run AGY IDE.
+  - The union-of-intervals hours and union-of-calendar-days logic in `/metrics` already handles multi-surface events via the `sessionId` hash (different DB → different `cascade_id` → different hash). No double-counting risk.
+  - `surface` is optional on `NormalizedEvent` for backward compatibility with existing fixtures and golden-output tests.
+  - The "detected, not included yet" notice from Phase 6 can be removed once this branch merges.
+  - **Remaining gate item:** hand-verify counts in a controlled IDE session against this adapter's output before the branch is merged to main.
+
+---
+
 
 - Generate 13 labeled Codex-shaped JSONL fixtures with fixed UTC timestamps and fabricated data. Keep the generator and profile settings in source control and regenerate the output locally.
 - Keep the supplied white-backed PNGs as the Phase 3 design references. Phase 5 will capture the sticker only for the default 3× share PNG, with alpha 0 at every pixel outside the silhouette.

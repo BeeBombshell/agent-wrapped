@@ -21,6 +21,7 @@ export type {
   LogSource,
   NormalizedEvent,
   Provider,
+  Surface,
 } from "./types.js";
 export { AGENTS, isAgent } from "./types.js";
 

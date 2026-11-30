@@ -154,3 +154,22 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 
 - The export pipeline keeps only the PNG chunks needed to decode the canvas pixels, including transparency. It strips metadata before handing the image to the download or clipboard action.
 - The preview tests inspect exported PNG chunk types for all 13 archetypes. A combined fixture verifies that all four adapters contributed and checks the page, preview responses, and both download variants for planted prompt, path, URL, email, repo name, native ID, and token strings. The SQLite fixtures also carry account tokens in unrelated tables. The test injects a PNG text chunk to exercise the metadata removal and verifies that the browser makes no requests outside the preview’s loopback origin.
+
+## 12. Phase 1C: Antigravity IDE Surface (branch `feat/antigravity-ide-surface`)
+
+**Gate results (observed 2026-11-30, macOS, T3 Code / AGY IDE current release):**
+
+- **DB location:** `~/.t3/userdata/providers/antigravity/<fingerprint>/antigravity-acp/conversations/*.db`
+  - One UUID-named `.db` per conversation thread; fingerprint directory name varies per install.
+  - `conversation_summaries.db` in the same `antigravity-acp/` root stores titles + previews but no step data.
+- **Schema:** Identical to the CLI schema (`trajectory_meta` + `steps`, same column names). `source=17`, `trajectory_type=4` — same values as CLI. Surface is determined by the discovery path, not by any field in the DB.
+- **New step type:** `step_type=101` (not observed in CLI). Has a valid `createdAt` Timestamp in `metadata.field1`; `metadata.field3=5` suggests subagent/delegation. No tool name or prompt text is extracted. Retained as `kind: 'activity'`.
+- **Timestamp coverage:** 100% across 3 IDE conversation DBs (34/34, 44/44, 108/108 qualifying steps).
+- **Gate verdict:** ✅ Schema and timestamp coverage pass. Counts-within-5% gate requires a hand-verified controlled session before merging to main.
+
+**Implementation notes:**
+- `surface?: 'cli' | 'ide'` added to `NormalizedEvent`. Undefined means CLI for legacy events.
+- `ideConversationDirs()` enumerates fingerprint subdirs under `~/.t3/userdata/providers/antigravity/`.
+- `discover()` returns the IDE conversation directories; `read(paths, ctx)` determines surface from path (contains `antigravity-acp/conversations` → `'ide'`, otherwise → `'cli'`).
+- `IDE_ACTIVITY = 101` included in the step filter as generic `'activity'`.
+- No breaking change to CLI explicit import behavior.

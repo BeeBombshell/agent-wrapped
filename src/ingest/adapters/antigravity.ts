@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -5,14 +6,22 @@ import { type Adapter, hashId, IngestError, type ReadContext } from "../adapter.
 import { orderEvents } from "../order.js";
 import { prompt } from "../records.js";
 import { readSnapshot } from "../sqlite.js";
-import type { CaptureGap, NormalizedEvent } from "../types.js";
+import type { CaptureGap, NormalizedEvent, Surface } from "../types.js";
 
-// Observed in the root CLI trajectories produced by agy 1.5.15 and 1.5.20.
+// Observed in CLI trajectories (agy 1.5.15, 1.5.20) and IDE threads (T3 Code / AGY IDE).
+// Both surfaces share the same SQLite schema (trajectory_meta + steps) and step format.
 const CLI_SOURCE = 17;
+// IDE (T3 Code / AGY IDE) threads observed with source=17 and trajectory_type=4 — same as CLI.
+// The cascade_id equals the conversation UUID (and the .db filename).
+const IDE_SOURCE = 17; // same value; surface is disambiguated by discover() path, not by source field
 const ROOT_TRAJECTORY = 4;
 const USER_INPUT = 14;
 const AGENT_RESPONSE = 15;
 const TOOL_CALL = 132;
+// step_type 101: IDE-specific event (observed in T3 Code sessions; field3=5 suggests subagent/delegation).
+// Treated as generic activity with surface='ide' so it contributes to session duration without
+// being misclassified. Gate: 100% timestamp coverage confirmed across 3 IDE conversation DBs.
+const IDE_ACTIVITY = 101;
 const DONE = 3;
 const ERROR = 7;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -114,13 +123,13 @@ function toolKind(metadata: Uint8Array): NormalizedEvent["kind"] | undefined {
   }
 }
 
-function* databaseRecords(database: DatabaseSync, context: ReadContext) {
+function* databaseRecords(database: DatabaseSync, context: ReadContext, surface: Surface) {
   const tables = database
     .prepare(
       "SELECT count(*) AS count FROM pragma_table_list WHERE schema = 'main' AND type = 'table' AND name IN ('trajectory_meta', 'steps')",
     )
     .get();
-  const unsupported = new IngestError("the Antigravity CLI history schema is unsupported.");
+  const unsupported = new IngestError("the Antigravity history schema is unsupported.");
   if (tables?.count !== 2) throw unsupported;
   const identities = database
     .prepare("SELECT cascade_id, trajectory_type, source FROM main.trajectory_meta LIMIT 2")
@@ -155,7 +164,10 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext) {
       !Number.isSafeInteger(position) ||
       position < 0 ||
       row.step_format !== 0 ||
-      (step !== USER_INPUT && step !== AGENT_RESPONSE && step !== TOOL_CALL)
+      (step !== USER_INPUT &&
+        step !== AGENT_RESPONSE &&
+        step !== TOOL_CALL &&
+        step !== IDE_ACTIVITY)
     ) {
       skipped += 1;
       for (const gap of ALL_GAPS) gaps.add(gap);
@@ -180,7 +192,13 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext) {
       }
       if (context.year !== undefined && new Date(ts).getFullYear() !== context.year) continue;
 
-      const event: NormalizedEvent = { provider: "antigravity", sessionId, ts, kind: "activity" };
+      const event: NormalizedEvent = {
+        provider: "antigravity",
+        surface,
+        sessionId,
+        ts,
+        kind: "activity",
+      };
       if (step === USER_INPUT) {
         // Step field 19 is UserInput. Its field 2 is the submitted text.
         const input =
@@ -202,6 +220,9 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext) {
           unclassifiedTools = true;
         }
       }
+      // IDE_ACTIVITY (101): IDE-specific step (subagent/delegation events observed in T3 Code
+      // sessions). Retained as 'activity' — contributes to session duration without distorting
+      // kind-based metrics. No prompt text or tool payload is read from these records.
 
       events.push({
         event,
@@ -217,10 +238,10 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext) {
   if (skipped) {
     context.report.linesSkipped += skipped;
     context.diagnose(
-      "some CLI step data was skipped because records were incomplete, unsupported, or lacked timestamps.",
+      `some ${surface} step data was skipped because records were incomplete, unsupported, or lacked timestamps.`,
     );
   }
-  if (unclassifiedTools) context.diagnose("some CLI tool activity could not be classified.");
+  if (unclassifiedTools) context.diagnose(`some ${surface} tool activity could not be classified.`);
   const captureGaps = [...gaps];
   for (const record of events) {
     if (captureGaps.length) record.event.captureGaps = captureGaps;
@@ -228,54 +249,122 @@ function* databaseRecords(database: DatabaseSync, context: ReadContext) {
   }
 }
 
-async function* sources(paths: readonly string[], context: ReadContext) {
-  const visited = new Set<string>();
-  for (const path of paths) {
-    let files: string[];
+/** Enumerate candidate IDE conversation directories under ~/.t3.
+ *  AGY IDE (T3 Code) stores one UUID-named .db per conversation at:
+ *    ~/.t3/userdata/providers/antigravity/<fingerprint>/antigravity-acp/conversations/
+ *  There may be multiple fingerprint subdirectories (one per install). */
+async function ideConversationDirs(): Promise<string[]> {
+  const dirs: string[] = [];
+  const providersRoot = join(homedir(), ".t3", "userdata", "providers", "antigravity");
+  let fingerprints: string[];
+  try {
+    const entries = await readdir(providersRoot, { withFileTypes: true });
+    fingerprints = entries.filter((e) => e.isDirectory()).map((e) => e.name);
+  } catch {
+    return dirs;
+  }
+  for (const fp of fingerprints) {
+    const candidate = join(providersRoot, fp, "antigravity-acp", "conversations");
     try {
-      const root = await realpath(path);
-      if ((await stat(root)).isDirectory()) {
-        const entries = await readdir(root, { withFileTypes: true });
-        files = entries
-          .filter(
-            (entry) =>
-              entry.isFile() && entry.name.endsWith(".db") && UUID.test(entry.name.slice(0, -3)),
-          )
-          .map((entry) => join(root, entry.name))
-          .sort();
-      } else {
-        files = [root];
-      }
+      await stat(candidate);
+      dirs.push(candidate);
     } catch {
-      context.diagnose("the CLI history source could not be opened.");
+      // not present for this fingerprint
+    }
+  }
+  return dirs;
+}
+
+async function* readAndYieldDb(
+  file: string,
+  context: ReadContext,
+  surface: Surface,
+): AsyncGenerator<{ event: NormalizedEvent; id: string; position: number }> {
+  yield* readSnapshot(file, (database) => {
+    context.report.filesScanned += 1;
+    return databaseRecords(database, context, surface);
+  });
+}
+
+async function* sourcesForDir(
+  dir: string,
+  context: ReadContext,
+  surface: Surface,
+  visited: Set<string>,
+) {
+  let files: string[];
+  try {
+    const root = await realpath(dir);
+    if ((await stat(root)).isDirectory()) {
+      const entries = await readdir(root, { withFileTypes: true });
+      files = entries
+        .filter(
+          (entry) =>
+            entry.isFile() && entry.name.endsWith(".db") && UUID.test(entry.name.slice(0, -3)),
+        )
+        .map((entry) => join(root, entry.name))
+        .sort();
+    } else {
+      files = [root];
+    }
+  } catch {
+    context.diagnose(`the ${surface} history source could not be opened.`);
+    return;
+  }
+  for (const file of files) {
+    if (visited.has(file)) continue;
+    visited.add(file);
+    if (extname(file) !== ".db") {
+      context.diagnose(
+        `the ${surface} history source must be a .db file or a conversations directory.`,
+      );
       continue;
     }
-    for (const file of files) {
-      if (visited.has(file)) continue;
-      visited.add(file);
-      if (extname(file) !== ".db") {
-        context.diagnose("the CLI history source must be a .db file or a conversations directory.");
-        continue;
-      }
-      try {
-        yield* readSnapshot(file, (database) => {
-          context.report.filesScanned += 1;
-          return databaseRecords(database, context);
-        });
-      } catch (error) {
-        context.diagnose(
-          error instanceof IngestError
-            ? error.message
-            : "the CLI history database could not be read or has an unsupported schema.",
-        );
-      }
+    try {
+      yield* readAndYieldDb(file, context, surface);
+    } catch (error) {
+      context.diagnose(
+        error instanceof IngestError
+          ? error.message
+          : `the ${surface} history database could not be read or has an unsupported schema.`,
+      );
     }
   }
 }
 
+/** Determine the surface for a given resolved path.
+ *  Paths under ~/.t3/.../antigravity-acp/conversations/ are IDE threads.
+ *  Everything else is treated as CLI (explicit import). */
+function surfaceForPath(resolvedPath: string): Surface {
+  const acp = join("antigravity-acp", "conversations");
+  return resolvedPath.includes(acp) ? "ide" : "cli";
+}
+
+async function* sources(paths: readonly string[], context: ReadContext) {
+  const visited = new Set<string>();
+  for (const path of paths) {
+    const surface = surfaceForPath(path);
+    yield* sourcesForDir(path, context, surface, visited);
+  }
+}
+
+let _ideDiag: string | undefined;
+
 export const antigravityAdapter: Adapter = {
   agent: "antigravity",
-  discover: async () => [],
+  discover: async () => {
+    const ideDirs = await ideConversationDirs();
+    _ideDiag = ideDirs.length
+      ? `Antigravity IDE conversation databases (auto-discovered, ${ideDirs.length} director${ideDirs.length === 1 ? "y" : "ies"})`
+      : undefined;
+    return ideDirs;
+  },
   read: (paths, context) => orderEvents(sources(paths, context)),
-  diagnose: () => "Antigravity CLI conversation databases (explicit import)",
+  diagnose: () =>
+    [
+      "Antigravity CLI conversation databases (explicit import)",
+      _ideDiag,
+    ]
+      .filter(Boolean)
+      .join("; "),
 };

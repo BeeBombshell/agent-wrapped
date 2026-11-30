@@ -282,7 +282,7 @@ describe("Phase 1B", () => {
     }
   });
 
-  it("accepts an empty Cursor history and keeps Antigravity out of discovery", async () => {
+  it("accepts an empty Cursor history and auto-discovers Antigravity IDE conversations", async () => {
     const path = join(root, "empty.vscdb");
     const db = new DatabaseSync(path);
     db.exec("CREATE TABLE cursorDiskKV (key TEXT PRIMARY KEY, value TEXT)");
@@ -290,8 +290,13 @@ describe("Phase 1B", () => {
     const { stdout, stderr } = await stats("--approve-agent", "cursor", "--logs", `cursor=${path}`);
     expect(JSON.parse(stdout).providers).toEqual([]);
     expect(stderr).not.toContain("cursor:");
-    expect(await discoverSources(["antigravity"])).toEqual([]);
-    const noImport = await stats("--agent", "antigravity", "--approve-agent", "antigravity");
-    expect(JSON.parse(noImport.stdout).providers).toEqual([]);
+    // Antigravity now auto-discovers IDE conversation directories; it returns paths if
+    // ~/.t3/.../antigravity-acp/conversations/ exists, or [] on machines without an IDE install.
+    const discovered = await discoverSources(["antigravity"]);
+    expect(Array.isArray(discovered)).toBe(true);
+    // Every discovered source must be for the antigravity agent.
+    for (const src of discovered) {
+      expect(src.agent).toBe("antigravity");
+    }
   });
 });

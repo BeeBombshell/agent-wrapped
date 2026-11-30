@@ -34,9 +34,18 @@ export interface EventMeta {
 
 export type CaptureGap = "timing" | "prompts" | "tools";
 
+/** The surface (runtime) on which the session took place.
+ *  - 'cli': terminal/CLI process (e.g. `agy`, `claude`, `codex`)
+ *  - 'ide': IDE thread (e.g. T3 Code / Antigravity IDE, Cursor desktop)
+ *  Used for coverage tracking and deduplication; two sessions on the same
+ *  calendar day across surfaces still count as one active day. */
+export type Surface = "cli" | "ide";
+
 /** Privacy-safe activity. The collector never receives native IDs or user content. */
 export interface NormalizedEvent {
   provider: Provider;
+  /** Surface where the session was initiated. Undefined means 'cli' for legacy events. */
+  surface?: Surface;
   sessionId: string;
   ts: number;
   kind: EventKind;
