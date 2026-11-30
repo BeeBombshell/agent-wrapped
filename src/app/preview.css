@@ -24,6 +24,69 @@ body:has(.card-preview) {
   font-size: 14px;
 }
 
+.card-preview__export {
+  width: min(100% - 32px, 340px);
+  font-size: 14px;
+}
+
+.card-preview__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.card-preview__actions button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #e2ddd5;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card-preview__actions button:first-child {
+  background: #211c25;
+  color: #fff;
+}
+
+.card-preview__actions button:last-child {
+  grid-column: 1 / -1;
+}
+
+.card-preview__actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.card-preview__actions button:hover:not(:disabled) {
+  filter: brightness(0.9);
+}
+
+.card-preview__status {
+  margin: 0;
+}
+
+.card-preview__status:not(:empty) {
+  margin-top: 8px;
+}
+
+.card-preview__export details {
+  margin-top: 12px;
+}
+
+.card-preview__export summary {
+  cursor: pointer;
+}
+
+.card-preview__export details p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+  text-align: left;
+}
+
 @media (max-width: 355px) {
   .card-preview [data-card] {
     zoom: 0.9;

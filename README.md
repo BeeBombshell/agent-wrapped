@@ -2,7 +2,7 @@
 
 **Your year with your coding agent, wrapped as a shareable die-cut sticker card.**
 
-Agent Wrapped turns your year with coding agents into one of **13 archetype cards**. The CLI computes privacy-safe metrics from approved local session logs and serves your card at a local browser URL. The development gallery previews all 13 designs with sample data. Transparent 3× PNG export is planned.
+Agent Wrapped turns your year with coding agents into one of **13 archetype cards**. The CLI computes privacy-safe metrics from approved local session logs and serves your card at a local browser URL where you can download a 3× PNG. The development gallery previews all 13 designs with sample data.
 
 > Source specifications: [PLAN.md](PLAN.md) · [DESIGN.md](DESIGN.md) · [decisions.md](decisions.md) · [docs/NOTES.md](docs/NOTES.md)
 
@@ -12,7 +12,7 @@ Agent Wrapped turns your year with coding agents into one of **13 archetype card
 
 1. **100% Local-First:** Zero network calls with session data. Everything runs locally on your machine; only the PNG you choose to share ever leaves.
 2. **No User Content on Cards:** Repo names, file paths, branch names, code snippets, and raw prompt text are never placed on a card. Only counts, durations, and fixed allowlisted phrases appear.
-3. **Die-cut Sticker:** Each archetype has a distinct silhouette. The white-backed PNGs in `public/cards/` are design references. The default share PNG will have alpha 0 outside the silhouette, including at the corners.
+3. **Die-cut Sticker:** Each archetype has a distinct silhouette. The white-backed PNGs in `public/cards/` are design references. The default share PNG has alpha 0 outside the silhouette, including at the corners.
 4. **Affectionate, Never Shaming:** No leaderboards, no rankings, and no cost/token-spend shaming.
 
 ---
@@ -56,8 +56,8 @@ pnpm build
 # Start Vite and open /gallery for the 1× and 3× card previews
 pnpm dev
 
-# Compare the four approved artboards and check the CLI preview in Chromium
-pnpm exec playwright install chromium
+# Check the artboards in Chromium and PNG export in Chromium, Firefox, and WebKit
+pnpm exec playwright install chromium firefox webkit
 pnpm test:visual
 
 # Generate 13 deterministic synthetic logs
@@ -76,6 +76,8 @@ pnpm cli --help
 ## CLI
 
 After `pnpm build`, run `pnpm cli` and open the printed URL to view your card. Add `--handle @yourname` to include a handle. Press Ctrl+C to stop the local preview server. The same source and year flags work for the card and the JSON stats report.
+
+Use **Download PNG** for a transparent 1020 × 1860 sticker, **Copy image** to paste it into another app, or **Download with backdrop** for a solid background. Open **Image alt text** for a description you can paste when sharing. PNGs are named `agent-wrapped-<year>-<archetype>.png`.
 
 The CLI discovers local Codex CLI and Claude Code JSONL, plus Cursor desktop chat and agent history on macOS. It asks per agent before reading history and remembers your choices under `${XDG_CONFIG_HOME:-~/.config}/agent-wrapped/consent`. With non-interactive input, it reads previously approved sources and skips sources awaiting a decision. `--approve-agent` grants access explicitly and `--deny-agent` revokes it.
 
@@ -109,7 +111,7 @@ Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONF
 | **2. Archetype Engine** | Normalized `[0,1]` scoring across 13 archetypes | Deterministic `CardModel` + 200-fixture balance check | Complete |
 | **3. Design System & Mascots** | Tokens, 13 shapes, SVG expression kit & mascots, `/gallery` | Pixel-verified cards, >= 4.5:1 contrast, wordmark clearance | Complete |
 | **4. Data-to-Card Integration** | Formatting, zero/edge fallbacks, CLI -> local browser flow | `agent-wrapped` renders a card from approved local history | Complete |
-| **5. Export & Share** | 3× transparent PNG + backdrop export, base64 fonts | Cross-browser Playwright alpha=0 corner test (< 600 KB) | Planned |
+| **5. Export & Share** | 3× transparent PNG, backdrop PNG, clipboard and alt text | Cross-browser Playwright alpha=0 corner test (< 600 KB) | Implemented, Safari and X checks pending |
 | **6. Reveal & Story (Optional)** | Reduced-motion-safe animation & story screens | Post-v1 enhancement | Optional |
 | **7. Privacy QA & Launch** | Canary leak audit, PNG metadata strip, zero-network check | Release-ready CLI & screenshots | Planned |
 

@@ -58,7 +58,7 @@ export async function preparePreview() {
         response.setHeader("Referrer-Policy", "no-referrer");
         response.setHeader(
           "Content-Security-Policy",
-          "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+          "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
         );
         response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(html);
         return;
