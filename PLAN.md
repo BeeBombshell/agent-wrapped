@@ -164,7 +164,8 @@ One combined report across all of a person's agents, with `--agent <name>` (repe
 - **Antigravity IDE, step 1: Export Chat.** Check whether the IDE's Export Chat output includes agent activity (tool calls and edits) and trustworthy timestamps. If yes, build an export-import adapter first (more stable than reading databases).
 - **Antigravity IDE, step 2: local databases.** If Export Chat is not enough, run controlled sessions across at least 2 IDE versions and compare conversation identity, timestamps, activity counts and edit counts with the hand-checked results.
 - **Cursor surfaces.** Confirm which Cursor surfaces the current adapter covers (desktop chat and agent versus any CLI) and add any that pass.
-- **Wire in.** New adapters set `surface: 'ide'`, update the coverage tracking and remove the "detected, not included yet" notice only for surfaces that pass.
+- **Offer the experimental standalone import in source selection.** A plain CLI run or `--agent antigravity` finds the standard directory and offers it separately from Antigravity CLI and T3 Code. Inclusion requires a choice for that source or an explicit approval in the run. Explicit `--logs` runs stay scoped to the supplied paths.
+- **Verify first-run behavior before release.** Test discovery, saved choices, denial, and a changed schema with an isolated home. Confirm that an unreadable or unsupported standalone database produces a diagnostic while other Antigravity history still contributes. Verify additional platform paths before advertising discovery on those platforms.
 - Record version-by-version notes in `NOTES.md`.
 
 **Ship-or-wait rule**

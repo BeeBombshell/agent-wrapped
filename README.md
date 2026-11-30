@@ -66,7 +66,7 @@ pnpm fixtures:generate
 # Render a fixture in UTC to match its intended local activity hours
 TZ=UTC pnpm cli --year 2026 --logs codex=fixtures/generated/night-owl
 
-# Discover local Codex CLI, Claude Code, and Cursor desktop history
+# Discover local Codex CLI, Claude Code, Cursor desktop, and T3 Code Antigravity history
 pnpm cli stats --json
 pnpm cli --help
 ```
@@ -79,7 +79,9 @@ After `pnpm build`, run `pnpm cli` and open the printed URL to view your card. A
 
 Use **Download PNG** for a transparent 1020 × 1860 sticker, **Copy image** to paste it into another app, or **Download with backdrop** for a solid background. Open **Image alt text** for a description you can paste when sharing. PNGs are named `agent-wrapped-<year>-<archetype>.png`.
 
-The CLI discovers local Codex CLI and Claude Code JSONL, plus Cursor desktop chat and agent history on macOS. It asks per agent before reading history and remembers your choices under `${XDG_CONFIG_HOME:-~/.config}/agent-wrapped/consent`. With non-interactive input, it reads previously approved sources and skips sources awaiting a decision. `--approve-agent` grants access explicitly and `--deny-agent` revokes it.
+When Agent Wrapped finds local history sources that need permission, it lists the detected sources before opening their logs. Enter source numbers such as `1,3`, or choose `all` or `none`. Agent Wrapped combines the selected sources into one report and remembers the choices under `${XDG_CONFIG_HOME:-~/.config}/agent-wrapped/consent`. Run with `--choose-sources` to review or change your selections.
+
+Non-interactive runs use saved choices and list pending sources on stderr. Use `--approve-agent` to grant access to the agent's sources in the run, or `--deny-agent` to revoke access across that agent's sources. Antigravity CLI, T3 Code, and standalone IDE can be selected separately in the interactive menu.
 
 ```bash
 # Report Cursor only using the normal macOS discovery path
@@ -88,16 +90,35 @@ pnpm cli stats --json --agent cursor
 # Read only the specified history
 pnpm cli stats --json --logs codex=/path/to/sessions --logs cursor=/path/to/state.vscdb
 
-# Opt in to Antigravity CLI history on macOS
+# Discover Antigravity histories and review which ones to count
+pnpm cli stats --json --agent antigravity --choose-sources
+
+# Import Antigravity CLI history on macOS
 pnpm cli stats --json --agent antigravity --approve-agent antigravity \
   --logs antigravity="$HOME/.gemini/antigravity-cli/conversations"
+
+# Try the experimental standalone Antigravity IDE import
+pnpm cli stats --json --agent antigravity --approve-agent antigravity \
+  --logs antigravity="$HOME/.gemini/antigravity/conversations"
 ```
 
-Both `--agent` and `--logs` are repeatable. JSON stays on stdout and diagnostics go to stderr. The default JSON includes contributing providers, coverage for each metric by provider, and an `unavailable` list. Treat values for those metrics as incomplete. Reported active days are shared across agents, and overlapping activity windows contribute to hours once. Use `--legacy-json` for the Phase 1 JSON schema and counting rules.
+Both `--agent` and `--logs` are repeatable. JSON stays on stdout. Prompts and diagnostics go to stderr. The default JSON lists Antigravity CLI, Antigravity through T3 Code, and the experimental standalone IDE as `antigravity-cli`, `antigravity-ide`, and `antigravity-standalone-ide` in `providers` and `coverage`. The `--agent antigravity` filter selects all three for consideration. `coverage` can also list a provider whose approved input was unreadable or had no usable timestamps.
 
-Antigravity requires an explicit `--logs` path on each run. Supply a CLI conversations directory or one conversation `.db` file. The import was verified on Antigravity CLI 1.5.15 and 1.5.20 for macOS and covers dated prompts, responses, and file tools. Desktop and IDE histories are outside this import's scope.
+`conversations` counts distinct source conversations with dated activity in the selected year. `sessions` counts activity windows within those conversations, split by at least 30 minutes of idle time. `hours` measures elapsed time from the first to last recognized event in windows with complete timing, counting overlapping windows once. Active days are shared across providers.
 
-Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONFIG_DIR`. After a build, run the same commands with `node dist/cli/index.js` in place of `pnpm cli`. See [docs/NOTES.md](docs/NOTES.md) for source and metric coverage.
+Each metric has per-provider coverage. Skipped records and unreadable inputs can lower coverage even when they yield no activity window. The report lists metrics below 70% overall coverage in `unavailable`. Approval, rejection, and revert rates currently appear as `null`. For scripts that depend on the Phase 1 fields and counting rules, `--legacy-json` retains the original schema and numeric rate fields.
+
+### Antigravity history support
+
+| History source | How to include it | Verified scope |
+| --- | --- | --- |
+| Antigravity CLI | Select the detected source at `~/.gemini/antigravity-cli/conversations`, or pass its directory or a single `.db` with `--logs`. | macOS CLI 1.5.15 and 1.5.20. Dated prompts, responses, and file tools. |
+| Antigravity via T3 Code | Select the detected T3 Code source. | T3 Code conversation databases under `~/.t3/userdata/providers/antigravity/`. |
+| Standalone Antigravity IDE (experimental) | Select the detected source at `~/.gemini/antigravity/conversations`, or pass that directory or a `.db` directly inside it with `--logs`. | Tested on local macOS history with the expected SQLite schema and source IDs `1` or `22`. Windows, Linux, and other storage layouts are unverified. |
+
+The experimental standalone import measures recognized activity and flags incomplete prompt or tool coverage. See the [Phase 1C plan](PLAN.md#phase-1c-ide-surfaces-deferred-start-after-phase-4-or-5-2-to-4-days) for what remains before standalone IDE support is verified for release.
+
+Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONFIG_DIR`. `pnpm cli` runs the current source. Run `pnpm build` after changes to refresh the compiled CLI, then use `node dist/cli/index.js` in place of `pnpm cli`. See [docs/NOTES.md](docs/NOTES.md) for source and metric coverage.
 
 ---
 
