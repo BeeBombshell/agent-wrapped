@@ -1,20 +1,11 @@
-import type { PreviewData } from "../cli/preview.js";
+import type { PreviewBootstrap } from "../cli/preview.js";
 import { CARD_DIMENSIONS, TYPOGRAPHY } from "../design/tokens.js";
-import { CardExport } from "./CardExport.js";
+import { CardScreen } from "./CardScreen.js";
 import { Gallery } from "./Gallery.js";
-import "./preview.css";
 
-export function App({ preview }: { preview: PreviewData | null }) {
+export function App({ preview }: { preview: PreviewBootstrap | null }) {
   if (window.location.pathname.replace(/\/$/, "") === "/gallery") return <Gallery />;
-  if (preview) {
-    return (
-      <main className="card-preview">
-        <h1>Agent Wrapped</h1>
-        {!preview.hasActivity && <p>No approved history found for {preview.card.year}.</p>}
-        <CardExport model={preview.card} />
-      </main>
-    );
-  }
+  if (preview) return <CardScreen bootstrap={preview} />;
 
   return (
     <main

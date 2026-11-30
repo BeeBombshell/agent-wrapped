@@ -1,94 +1,482 @@
-body:has(.card-preview) {
+body:has(.card-screen) {
   margin: 0;
-  background: #f2efe9;
-  color: #211c25;
 }
 
-.card-preview {
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-  padding: 24px 0 32px;
-  font-family: system-ui, sans-serif;
-  text-align: center;
+.card-screen {
+  --page: light-dark(#f3f0e8, #000);
+  --ink: light-dark(#151a52, #f5f3ef);
+  --accent: light-dark(var(--accent-light), var(--accent-dark));
+  --accent-text: light-dark(var(--accent-light-text), var(--accent-dark));
+  --glow: light-dark(
+    color-mix(in srgb, var(--glow-light) 80%, transparent),
+    color-mix(in srgb, var(--glow-dark) 25%, transparent)
+  );
+  --shadow: color-mix(in srgb, var(--glow-dark) 24%, transparent);
+  --grid: light-dark(rgb(21 26 82 / 7%), rgb(255 255 255 / 7%));
+  --card-scale: 1;
+  --to-dark: inline;
+  --to-light: none;
+
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow-x: clip;
+  background: var(--page);
+  color: var(--ink);
+  color-scheme: light dark;
+  font:
+    500 15px / 1.65 "JetBrains Mono",
+    monospace;
 }
 
-.card-preview h1 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 650;
+@media (prefers-color-scheme: dark) {
+  .card-screen:not([data-theme]) {
+    --to-dark: none;
+    --to-light: inline;
+  }
 }
 
-.card-preview > p {
-  margin: 0 12px;
-  font-size: 14px;
+.card-screen[data-theme="dark"] {
+  --to-dark: none;
+  --to-light: inline;
+  color-scheme: dark;
 }
 
-.card-preview__export {
-  width: min(100% - 32px, 340px);
-  font-size: 14px;
+.card-screen[data-theme="light"] {
+  color-scheme: light;
 }
 
-.card-preview__actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+.card-screen__header,
+.card-screen__footer {
+  position: relative;
+  z-index: 1;
+  padding-inline: clamp(24px, 3.75vw, 48px);
 }
 
-.card-preview__actions button {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 6px;
-  background: #e2ddd5;
+.card-screen__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 24px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.card-screen__brand,
+.card-screen__settings {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.card-screen__brand {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.card-screen__logo {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background:
+    repeating-conic-gradient(
+      var(--accent) 0 25%,
+      color-mix(in srgb, var(--accent) 26%, var(--page)) 0 50%
+    )
+    0 0 / 8px 8px;
+}
+
+.card-screen button,
+.card-screen summary {
   color: inherit;
   font: inherit;
-  font-weight: 600;
   cursor: pointer;
 }
 
-.card-preview__actions button:first-child {
-  background: #211c25;
-  color: #fff;
+.card-screen :is(button, summary):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 4px;
 }
 
-.card-preview__actions button:last-child {
-  grid-column: 1 / -1;
+.card-screen__theme {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
 }
 
-.card-preview__actions button:disabled {
-  opacity: 0.6;
-  cursor: wait;
+.card-screen__theme:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
 }
 
-.card-preview__actions button:hover:not(:disabled) {
-  filter: brightness(0.9);
+.card-screen__theme svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.card-preview__status {
+.card-screen__theme-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.card-screen__to-dark {
+  display: var(--to-dark);
+}
+
+.card-screen__to-light {
+  display: var(--to-light);
+}
+
+.card-screen__main {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1.27fr) minmax(340px, 1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 54px);
+  width: min(100%, 1440px);
+  margin: auto;
+  padding: 8px clamp(40px, 7.5vw, 96px);
+}
+
+.card-screen__intro {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  container-type: inline-size;
+}
+
+.card-screen__stage {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  isolation: isolate;
+  height: 620px;
+}
+
+.card-screen__stage::before,
+.card-screen__stage::after {
+  position: absolute;
+  z-index: -1;
+  inset: 50% auto auto 50%;
+  width: min(150vw, 680px);
+  height: 110%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  content: "";
+}
+
+.card-screen__stage::before {
+  background: radial-gradient(ellipse, var(--glow), transparent 68%);
+}
+
+.card-screen__stage::after {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse, #000 24%, transparent 72%);
+}
+
+.card-screen__float {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(var(--card-scale)) rotate(-3deg);
+  filter: drop-shadow(0 24px 28px var(--shadow));
+}
+
+.card-screen[data-loading] .wrapped-card__panel {
+  visibility: hidden;
+}
+
+.card-screen__replay {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--page);
+}
+
+.card-screen__replay span {
+  grid-area: 1 / 1;
+}
+
+.card-screen__replay [data-hidden] {
+  visibility: hidden;
+}
+
+.card-screen__replay span {
+  font:
+    24px / 1 system-ui,
+    sans-serif;
+}
+
+.card-screen__replay:hover {
+  color: var(--accent-text);
+}
+
+.card-screen__eyebrow {
+  margin: 0 0 16px;
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.card-screen__title {
+  margin: 0;
+  font:
+    400 clamp(30px, 11.85cqi, 72px) / 0.98 "Bowlby One",
+    sans-serif;
+  letter-spacing: -0.035em;
+}
+
+.card-screen__title span {
+  display: block;
+  color: var(--accent);
+}
+
+.card-screen__description {
+  max-width: 420px;
+  margin-top: 22px;
+}
+
+.card-screen__copy,
+.card-screen__coverage {
   margin: 0;
 }
 
-.card-preview__status:not(:empty) {
+.card-screen__coverage {
+  margin-top: 8px;
+  color: color-mix(in srgb, var(--ink) 76%, var(--page));
+  font-size: 12px;
+}
+
+.card-screen__loading {
+  margin: 0;
+  font:
+    400 clamp(24px, 7cqi, 40px) / 1.1 "Bowlby One",
+    sans-serif;
+}
+
+.card-screen__actions {
+  margin-top: 28px;
+  font-size: 13px;
+}
+
+.card-screen__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.card-screen__buttons button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+.card-screen__buttons .card-screen__primary {
+  background: var(--ink);
+  color: var(--page);
+}
+
+.card-screen__buttons .card-screen__primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 88%, var(--page));
+}
+
+.card-screen__secondary {
+  background: transparent;
+}
+
+.card-screen__secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 8%, var(--page));
+}
+
+.card-screen__options {
+  position: relative;
+  width: fit-content;
   margin-top: 8px;
 }
 
-.card-preview__export details {
-  margin-top: 12px;
+.card-screen__options summary {
+  min-height: 44px;
+  align-content: center;
+  width: fit-content;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.card-preview__export summary {
-  cursor: pointer;
+.card-screen__option-panel {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  width: min(340px, 100cqi);
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, var(--page));
+  border-radius: 12px;
+  background: var(--page);
 }
 
-.card-preview__export details p {
-  margin: 8px 0 0;
-  line-height: 1.5;
+.card-screen__option-panel button {
+  min-height: 44px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent-text);
   text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-@media (max-width: 355px) {
-  .card-preview [data-card] {
-    zoom: 0.9;
+.card-screen__buttons button:disabled,
+.card-screen__option-panel button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.card-screen__option-panel p {
+  margin: 4px 0;
+}
+
+.card-screen__toast {
+  position: fixed;
+  z-index: 3;
+  right: 24px;
+  bottom: 24px;
+  max-width: min(340px, calc(100vw - 80px));
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--page);
+  pointer-events: none;
+}
+
+.card-screen__toast:empty {
+  padding: 0;
+}
+
+.card-screen__footer {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 16px 24px;
+  color: color-mix(in srgb, var(--ink) 70%, var(--page));
+  font-size: 11px;
+}
+
+.card-screen__footer::before {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #329263;
+  content: "";
+}
+
+@media (max-width: 800px) {
+  .card-screen {
+    --card-scale: 0.8;
+  }
+
+  .card-screen__header {
+    padding-block: 6px;
+  }
+
+  .card-screen__settings {
+    gap: 4px;
+  }
+
+  .card-screen__main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    max-width: 468px;
+    padding: 10px 24px 0;
+  }
+
+  .card-screen__stage {
+    grid-column: 1;
+    grid-row: 1;
+    height: 496px;
+  }
+
+  .card-screen__stage::before,
+  .card-screen__stage::after {
+    height: 125%;
+  }
+
+  .card-screen__replay {
+    right: max(-12px, calc(50% - 176px));
+    bottom: -4px;
+  }
+
+  .card-screen__intro {
+    grid-row: 2;
+  }
+
+  .card-screen__eyebrow {
+    margin-bottom: 10px;
+  }
+
+  .card-screen__title {
+    font-size: 30px;
+    line-height: 1.04;
+  }
+
+  .card-screen__title span {
+    display: inline;
+  }
+
+  .card-screen__description {
+    margin-top: 12px;
+  }
+
+  .card-screen__actions {
+    margin-top: 18px;
+  }
+
+  .card-screen__buttons {
+    display: grid;
+    gap: 8px;
+  }
+
+  .card-screen__option-panel {
+    position: static;
+  }
+
+  .card-screen__footer {
+    padding-top: 8px;
+  }
+}
+
+@media (max-width: 330px) {
+  .card-screen__title {
+    font-size: 28px;
   }
 }

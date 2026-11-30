@@ -40,13 +40,13 @@ function CardName({ name, size }: { name: string; size: number }) {
 
   useLayoutEffect(() => {
     const heading = element.current;
-    const text = heading?.firstElementChild;
+    const text = heading?.querySelector("span");
     if (!heading || !text) return;
 
     const fitName = () => {
       heading.style.fontSize = `${size}px`;
-      const available = heading.getBoundingClientRect().width;
-      const required = text.getBoundingClientRect().width;
+      const available = heading.clientWidth;
+      const required = text.offsetWidth;
 
       if (required > available) {
         heading.style.fontSize = `${Math.max(size * 0.85, size * (available / required))}px`;

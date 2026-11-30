@@ -1,13 +1,18 @@
-import { useRef, useState } from "react";
+import { type RefObject, useState } from "react";
 import type { CardModel } from "../archetypes/types.js";
 import { ARCHETYPE_DESIGNS } from "../design/archetypes.js";
-import { Card } from "../design/Card.js";
 import { formatCardAltText, formatExportFilename } from "../export/index.js";
 
-export function CardExport({ model }: { model: CardModel }) {
-  const card = useRef<HTMLElement>(null);
+export function CardExport({
+  model,
+  card,
+  showToast,
+}: {
+  model: CardModel;
+  card: RefObject<HTMLElement | null>;
+  showToast: (message: string, persistent?: boolean) => void;
+}) {
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
   const { name, tagline } = ARCHETYPE_DESIGNS[model.archetype];
   const altText = formatCardAltText({
     archetypeName: name,
@@ -20,12 +25,12 @@ export function CardExport({ model }: { model: CardModel }) {
     const element = card.current;
     if (!element || busy) return;
     if (action === "copy" && (!navigator.clipboard?.write || !window.ClipboardItem)) {
-      setStatus("Image copying is unavailable in this browser. Download the PNG instead.");
+      showToast("Image copying is unavailable in this browser. Download the PNG instead.");
       return;
     }
 
     setBusy(true);
-    setStatus("Preparing image…");
+    showToast("Preparing image…", true);
     try {
       const image = import("../export/capture.js").then(({ captureCard }) =>
         captureCard(element, action === "backdrop"),
@@ -36,7 +41,7 @@ export function CardExport({ model }: { model: CardModel }) {
           navigator.clipboard.write([new ClipboardItem({ "image/png": image })]),
           image,
         ]);
-        setStatus("Image copied.");
+        showToast("Image copied.");
       } else {
         const url = URL.createObjectURL(await image);
         const link = document.createElement("a");
@@ -46,10 +51,10 @@ export function CardExport({ model }: { model: CardModel }) {
         link.click();
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-        setStatus("Download started.");
+        showToast("Download started.");
       }
     } catch {
-      setStatus(
+      showToast(
         action === "copy"
           ? "Couldn’t copy the image. Download the PNG instead."
           : "Couldn’t create the PNG. Try again.",
@@ -60,28 +65,38 @@ export function CardExport({ model }: { model: CardModel }) {
   }
 
   return (
-    <>
-      <Card model={model} ref={card} />
-      <section className="card-preview__export" aria-label="Export card">
-        <div className="card-preview__actions">
-          <button type="button" disabled={busy} onClick={() => void exportImage("download")}>
-            Download PNG
-          </button>
-          <button type="button" disabled={busy} onClick={() => void exportImage("copy")}>
-            Copy image
-          </button>
+    <div className="card-screen__actions">
+      <div className="card-screen__buttons">
+        <button
+          className="card-screen__primary"
+          type="button"
+          disabled={busy}
+          onClick={() => void exportImage("download")}
+        >
+          Download PNG
+        </button>
+        <button
+          className="card-screen__secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => void exportImage("copy")}
+        >
+          Copy image
+        </button>
+      </div>
+      <details className="card-screen__options">
+        <summary>More options</summary>
+        <div className="card-screen__option-panel">
           <button type="button" disabled={busy} onClick={() => void exportImage("backdrop")}>
             Download with backdrop
           </button>
+          <p>
+            <strong>Image alt text</strong>
+            <br />
+            <span>{altText}</span>
+          </p>
         </div>
-        <p className="card-preview__status" role="status">
-          {status}
-        </p>
-        <details>
-          <summary>Image alt text</summary>
-          <p>{altText}</p>
-        </details>
-      </section>
-    </>
+      </details>
+    </div>
   );
 }

@@ -1,6 +1,10 @@
 #!/usr/bin/env node
+import { stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { selectArchetype } from "../archetypes/index.js";
+import { summarizeArchetype } from "../archetypes/summary.js";
 import {
   AGENTS,
   type Agent,
@@ -9,11 +13,30 @@ import {
   type LogSource,
   streamSessionEvents,
 } from "../ingest/index.js";
-import { computeLegacyMetrics, computeStreamingMetrics } from "../metrics/index.js";
+import {
+  computeLegacyMetrics,
+  computeStreamingMetrics,
+  createEmptyMetrics,
+  type Metrics,
+} from "../metrics/index.js";
 import { approveSources } from "./consent.js";
 import { PreviewError, preparePreview } from "./preview.js";
 
 const VERSION = "0.1.0";
+const SOURCE_LABELS: Record<Agent, string> = {
+  codex: "Codex",
+  claude: "Claude",
+  cursor: "Cursor desktop",
+  antigravity: "Antigravity CLI",
+};
+
+async function hasAntigravityIdeFolder(): Promise<boolean> {
+  const folder = join(homedir(), ".gemini", "antigravity", "conversations");
+  return stat(folder).then(
+    (info) => info.isDirectory(),
+    () => false,
+  );
+}
 
 class UsageError extends Error {}
 
@@ -107,15 +130,38 @@ async function main(): Promise<void> {
     return;
   }
 
-  const metrics = await computeStreamingMetrics(events, year);
   if (previewPage) {
-    const { card } = selectArchetype(metrics, values.handle);
-    const url = await previewPage({ card, hasActivity: metrics.sessions > 0 });
+    const toPreview = (metrics: Metrics, coverage = "") => {
+      const { card } = selectArchetype(metrics, values.handle);
+      return { card, summary: summarizeArchetype(card.archetype, metrics), coverage };
+    };
+    const placeholder = toPreview(createEmptyMetrics(year));
+    const url = await previewPage(placeholder, async () => {
+      const [metrics, ideFolder] = await Promise.all([
+        computeStreamingMetrics(events, year),
+        explicitSources === undefined && (!agents || agents.includes("antigravity"))
+          ? hasAntigravityIdeFolder()
+          : false,
+      ]);
+      const included = metrics.providers.map((agent) => SOURCE_LABELS[agent]);
+      const excluded = AGENTS.filter(
+        (agent) =>
+          sources.some((source) => source.agent === agent) && !approvedAgents.includes(agent),
+      ).map((agent) => SOURCE_LABELS[agent]);
+      if (ideFolder) excluded.push("Antigravity IDE");
+      const coverage = [
+        included.length ? `Based on ${included.join(", ")}.` : "",
+        excluded.length ? `Excluded sources: ${excluded.join(", ")}.` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return toPreview(metrics, coverage);
+    });
     console.log(`Open your local card at ${url}\nPress Ctrl+C when finished.`);
     return;
   }
 
-  console.log(JSON.stringify(metrics, null, 2));
+  console.log(JSON.stringify(await computeStreamingMetrics(events, year), null, 2));
 }
 
 main().catch((error: NodeJS.ErrnoException) => {
