@@ -79,9 +79,15 @@ pnpm cli stats --json --agent cursor
 
 # Read only the specified history
 pnpm cli stats --json --logs codex=/path/to/sessions --logs cursor=/path/to/state.vscdb
+
+# Opt in to Antigravity CLI history on macOS
+pnpm cli stats --json --agent antigravity --approve-agent antigravity \
+  --logs antigravity="$HOME/.gemini/antigravity-cli/conversations"
 ```
 
 Both `--agent` and `--logs` are repeatable. JSON stays on stdout and diagnostics go to stderr. The default JSON includes contributing providers, coverage for each metric by provider, and an `unavailable` list. Treat values for those metrics as incomplete. Reported active days are shared across agents, and overlapping activity windows contribute to hours once. Use `--legacy-json` for the Phase 1 JSON schema and counting rules.
+
+Antigravity requires an explicit `--logs` path on each run. Supply a CLI conversations directory or one conversation `.db` file. The import was verified on Antigravity CLI 1.5.15 and 1.5.20 for macOS and covers dated prompts, responses, and file tools. Desktop and IDE histories are outside this import's scope.
 
 Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONFIG_DIR`. After a build, run the same commands with `node dist/cli/index.js` in place of `pnpm cli`. See [docs/NOTES.md](docs/NOTES.md) for source and metric coverage.
 
@@ -93,7 +99,7 @@ Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONF
 |---|---|---|---|
 | **0. Discovery & Scaffolding** | Stack, CI, local fonts, log schemas, fixture generator | Green scaffold, log discovery notes, and 13 reproducible synthetic fixtures | Complete |
 | **1. Ingestion & Metrics** | Streaming JSONL parsers + pure metric functions | `agent-wrapped stats --json` with initial session, prompt, and tool metrics | In Progress |
-| **1B. Multi-agent adapters** | Consent, Cursor desktop, combined metrics | Privacy-safe combined CLI report with per-provider coverage | Cursor implemented, Antigravity discovery in progress |
+| **1B. Multi-agent adapters** | Consent, Cursor desktop, Antigravity CLI import, combined metrics | Privacy-safe combined CLI report with per-provider coverage | Complete |
 | **2. Archetype Engine** | Normalized `[0,1]` scoring across 13 archetypes | Deterministic `CardModel` + 200-fixture balance check | Planned |
 | **3. Design System & Mascots** | Tokens, 13 shapes, SVG expression kit & mascots, `/gallery` | Pixel-verified cards, >= 4.5:1 contrast, wordmark clearance | Planned |
 | **4. Data-to-Card Integration** | Formatting, zero/edge fallbacks, CLI -> local browser flow | `agent-wrapped` renders real local history card | Planned |

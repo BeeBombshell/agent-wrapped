@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Adapter, ReadContext } from "./adapter.js";
+import { antigravityAdapter } from "./adapters/antigravity.js";
 import { cursorAdapter } from "./adapters/cursor.js";
 import { jsonlAdapter, readJsonl } from "./adapters/jsonl.js";
 import type {
@@ -23,7 +24,12 @@ export type {
 } from "./types.js";
 export { AGENTS, isAgent } from "./types.js";
 
-const adapters: readonly Adapter[] = [jsonlAdapter("codex"), jsonlAdapter("claude"), cursorAdapter];
+const adapters: readonly Adapter[] = [
+  jsonlAdapter("codex"),
+  jsonlAdapter("claude"),
+  cursorAdapter,
+  antigravityAdapter,
+];
 
 export function describeAgent(agent: Agent): string {
   return adapters.find((adapter) => adapter.agent === agent)?.diagnose() ?? agent;
@@ -69,7 +75,9 @@ export async function* streamSessionEvents(
     options.sources ??
     (options.logPaths
       ? approved.flatMap((agent) =>
-          agent === "cursor" ? [] : (options.logPaths?.map((path) => ({ agent, path })) ?? []),
+          agent === "codex" || agent === "claude"
+            ? (options.logPaths?.map((path) => ({ agent, path })) ?? [])
+            : [],
         )
       : await discoverSources(approved, options.onDiagnostic));
   for (const adapter of adapters) {

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import {
+  AGENTS,
   type Agent,
   discoverSources,
   isAgent,
@@ -23,8 +24,10 @@ Usage:
 
 Options:
   --year <YYYY>            Target calendar year (default: current local year)
-  --agent <name>           Filter to codex, claude, or cursor (repeatable)
+  --agent <name>           Filter to an agent (repeatable)
+                           Supported agents: ${AGENTS.join(", ")}
   --logs <agent=path>      Read only the specified typed sources (repeatable)
+                           Antigravity requires an explicit CLI database or directory
   --approve-agent <name>   Remember permission to read an agent locally (repeatable)
   --deny-agent <name>      Remember a decision to deny access (repeatable)
   --legacy-json            Use the Phase 1 JSON schema and counting rules
@@ -34,7 +37,7 @@ Options:
 
 function parseAgent(value: string): Agent {
   if (isAgent(value)) return value;
-  throw new UsageError("Choose a supported agent: codex, claude, or cursor.");
+  throw new UsageError(`Choose a supported agent: ${AGENTS.join(", ")}.`);
 }
 
 function typedLog(value: string): LogSource {

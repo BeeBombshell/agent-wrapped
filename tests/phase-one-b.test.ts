@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ingestSessionLogs } from "../src/ingest/index.js";
+import { discoverSources, ingestSessionLogs } from "../src/ingest/index.js";
 import { computeMetrics } from "../src/metrics/index.js";
 
 const exec = promisify(execFile);
@@ -290,8 +290,8 @@ describe("Phase 1B", () => {
     const { stdout, stderr } = await stats("--approve-agent", "cursor", "--logs", `cursor=${path}`);
     expect(JSON.parse(stdout).providers).toEqual([]);
     expect(stderr).not.toContain("cursor:");
-    await expect(stats("--agent", "antigravity")).rejects.toMatchObject({
-      stderr: expect.stringContaining("Choose a supported agent"),
-    });
+    expect(await discoverSources(["antigravity"])).toEqual([]);
+    const noImport = await stats("--agent", "antigravity", "--approve-agent", "antigravity");
+    expect(JSON.parse(noImport.stdout).providers).toEqual([]);
   });
 });

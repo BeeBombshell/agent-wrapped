@@ -29,7 +29,7 @@ A local-first command that reads a person's coding-agent history, assigns them o
 
 ```
 /src
-  /ingest        # find + parse session logs -> normalized events
+  /ingest        # adapter registry + one adapter per agent (codex, claude, cursor, antigravity) -> normalized events
   /metrics       # events -> Metrics (pure functions)
   /archetypes    # scoring, selection, copy tables, config
   /design        # tokens, shapes, fonts, Mascot component, Card component
@@ -44,7 +44,9 @@ A local-first command that reads a person's coding-agent history, assigns them o
 ```ts
 // Normalized event (output of /ingest). No raw user text beyond what metrics need in memory.
 type Event = {
-  sessionId: string;
+  provider: 'codex' | 'claude' | 'cursor' | 'antigravity';
+  surface: 'cli' | 'ide';
+  sessionId: string;                // salted hash of the native id; never the native id itself
   ts: number;                      // epoch ms
   kind: 'prompt' | 'tool' | 'edit' | 'test' | 'commit' | 'approve' | 'reject' | 'revert' | 'read' | 'search';
   meta?: { words?: number; linesAdded?: number; linesRemoved?: number; files?: number };
@@ -53,6 +55,8 @@ type Event = {
 // Output of /metrics, the only thing the rest of the app sees.
 type Metrics = {
   year: number;
+  providers: string[];             // agents that contributed data
+  coverage: Record<string, Record<string, number>>;  // metric -> provider -> 0..1 share of sessions where it was observable
   sessions: number;
   hours: number;
   longestSessionMin: number;
@@ -91,6 +95,8 @@ type CardModel = {
 
 Time estimates are for one focused agent plus review; adjust as needed.
 
+**Suggested order:** 0, 1, 1B, then 2 and 3 (they can run in parallel), 4, 5, then **1C (IDE surfaces)**, then 7. Phase 6 stays optional.
+
 ### Phase 0: Discovery and scaffolding (0.5 to 1 day)
 
 **Tasks**
@@ -115,10 +121,67 @@ Time estimates are for one focused agent plus review; adjust as needed.
 - Runtime under 5 seconds for 100k events; memory flat (streaming).
 - A grep test proves no raw prompt text appears in the `Metrics` JSON.
 
+### Phase 1B: Multi-agent adapters (3 to 5 days; Cursor first, Antigravity as a gated spike)
+
+One combined report across all of a person's agents, with `--agent <name>` (repeatable) to filter to one or more. Default is all agents that were detected **and** that the person approved (see consent below).
+
+**Tasks**
+- **Adapter registry.** Each adapter implements `discover()`, `read()` (streams `Event`s with `provider` set) and `diagnose()`. Adapters own per-provider dedupe and ordering of their sessions before aggregation. Move Codex and Claude behind this boundary first, with golden-output tests proving `stats --json` is unchanged.
+- **CLI.** Keep repeatable `--logs`, but make it typed (`--logs cursor=/path/to/state.vscdb`) because formats differ; add repeatable `--agent`.
+- **Consent.** On first run, list the detected sources and ask per agent before reading anything. Remember choices locally. Never read an agent the person did not approve.
+- **Cursor adapter (ship first).** Read-only SQLite on desktop `state.vscdb`.
+  - Do not open the live database for writing or leave lock or `-shm` side effects. Open read-only, or copy the db and its `-wal` into a private temp dir (mode 0700), read, then delete it.
+  - **Allowlist the keys and tables** you read (conversation and message records only). Never read auth, account or token entries that live in the same database.
+  - Validate against a few controlled conversations (roles, timestamps, edits, tool calls) before trusting counts. Skip events without a trustworthy timestamp; do not guess timestamps. Report partial coverage.
+  - Start with macOS paths; verify Windows and Linux discovery before claiming support. Note which Cursor surfaces are covered (desktop chat and agent only, not other surfaces) in `diagnose()`.
+- **Antigravity adapter (spike with a release gate).** First look for a local export. If none has enough detail, run controlled sessions to check whether the local databases expose conversation identity, timestamps and activity reproducibly. Ship an opt-in adapter only when the gate below passes. If only a stable export passes, ship **export import** first.
+  - **Apply the gate per surface** (for example Antigravity CLI and Antigravity IDE are separate surfaces). Each surface ships only when it passes on its own; a pass for one does not cover the other. Release notes and `diagnose()` must say exactly which surfaces are included.
+  - **Gate (all must hold):** results reproduce across at least 2 app versions; at least 90% of counted events have trustworthy timestamps; counts match a hand-checked controlled session within 5%; schema changes fail soft with a diagnostic.
+- **Combined metrics.** Compute everything from normalized events across providers. Two agents used on the same day count as **one active day**; streaks use the union of days. **Hours** are the union of session intervals, not the sum, so overlapping use is not double counted. Session boundaries (30-minute idle gap) are applied per provider, not across providers.
+- **Coverage.** Track coverage by provider and metric. Compute a metric (for example plan-first rate) only over sessions where the behavior is observable. When coverage is below a threshold (default 70%), mark the metric `unavailable` and use a fallback stat on the card.
+- **Failure isolation.** A locked database or changed schema in one adapter must not break the others: skip it and surface a short diagnostic line (no paths, no IDs).
+- **Privacy.** Keep prompts, paths, native IDs and tool payloads out of JSON and cards. Hash native IDs with a per-run salt.
+
+**Surface coverage UX**
+- Add `surface: 'cli' | 'ide'` to `Event` (and to coverage tracking) next to `provider`.
+- If an unsupported surface is detected (for example IDE history exists but only the CLI adapter is validated), say so in the local report: "Detected Antigravity IDE history; not included yet." Do not silently under-count. Never show the card as complete coverage when a detected surface is excluded.
+- Antigravity IDE follow-up (after the CLI release): check whether Export Chat includes tool calls and edits; if not, run controlled sessions across 2 IDE versions against the same gate. Do the same surface check for Cursor (desktop chat and agent versus any CLI).
+
+**First milestone**
+- `agent-wrapped stats --json --agent cursor` returns verified session, active-day and prompt metrics from a local Cursor install.
+- A mixed Codex + Claude + Cursor fixture verifies deduplication, shared calendar totals, union-of-intervals hours and privacy (planted canary strings, including a fake token in an unrelated table, never appear in output).
+
+**Done when**
+- Codex and Claude output is byte-compatible with the pre-refactor golden files.
+- Each adapter has fixtures for: empty history, locked DB, changed schema, missing timestamps.
+- Antigravity does not ship in the default build until the gate passes.
+
+### Phase 1C: IDE surfaces (deferred; start after Phase 4 or 5, 2 to 4 days)
+
+**Status: deferred.** Do not start before Phase 4 or 5 is done, unless a blocker appears. v1 ships with the surfaces that already passed the Phase 1B gate; this phase adds IDE support if it passes the same gate.
+
+**Tasks**
+- **Antigravity IDE, step 1: Export Chat.** Check whether the IDE's Export Chat output includes agent activity (tool calls and edits) and trustworthy timestamps. If yes, build an export-import adapter first (more stable than reading databases).
+- **Antigravity IDE, step 2: local databases.** If Export Chat is not enough, run controlled sessions across at least 2 IDE versions and compare conversation identity, timestamps, activity counts and edit counts with the hand-checked results.
+- **Cursor surfaces.** Confirm which Cursor surfaces the current adapter covers (desktop chat and agent versus any CLI) and add any that pass.
+- **Wire in.** New adapters set `surface: 'ide'`, update the coverage tracking and remove the "detected, not included yet" notice only for surfaces that pass.
+- Record version-by-version notes in `NOTES.md`.
+
+**Ship-or-wait rule**
+- Passes the Phase 1B gate (reproducible across 2 versions, at least 90% trustworthy timestamps, counts within 5%, schema changes fail soft): include it in the next release.
+- Passes only as an export import: ship export import only, labeled as such.
+- Fails: keep the "detected, not included yet" message and revisit when the app changes.
+
+**Done when**
+- Each added surface has controlled-session fixtures and passes the gate on its own.
+- The mixed fixture (CLI + IDE for the same agent) shows correct deduplication, shared calendar totals and union-of-intervals hours.
+- Privacy canaries (including auth-style tokens) never appear in output.
+
 ### Phase 2: Archetype engine (1 to 2 days)
 
 **Tasks**
 - `/archetypes/config.ts`: for each archetype, a set of weighted sub-scores over `Metrics`, each normalized to 0-1 by fixed reference ranges (no comparison with other users; everything is local). Example: Night Owl = 0.5 * share of activity between 00:00 and 05:00 + 0.3 * `afterMidnightCommits` (capped) + 0.2 * peak-hour proximity to 2 AM.
+- **Coverage-aware scoring.** If a metric is `unavailable` (see Phase 1B), drop its sub-score and renormalize that archetype's remaining weights. Do not let missing data count as zero. Show a fallback stat from DESIGN.md when a card stat is unavailable.
 - Selection: highest score wins. If the top two are within 0.05, break the tie with a fixed priority list defined in config. If `sessions < 10`, return **Hatchling**.
 - Copy tables: per archetype, the 4 stat definitions (which metric, label, format function) and the ingredients line, from DESIGN.md section 7. Format values to fit label and value length limits.
 - Output a `CardModel`. Include an `explain` field (which metrics drove the choice) for the debug view only; never rendered on the card.
@@ -174,7 +237,7 @@ Time estimates are for one focused agent plus review; adjust as needed.
 ### Phase 7: Privacy, QA and launch (1 to 2 days)
 
 **Tasks**
-- **Privacy audit:** automated test scans every rendered card and every exported PNG's embedded metadata for anything that looks like a path, URL, email, repo name or prompt text from the fixtures' deliberately planted "canary" strings. Strip PNG metadata.
+- **Privacy audit:** include canary strings for prompts, paths, native IDs and auth-style tokens planted in each agent's fixture data (including tables the adapters must never read). Automated test scans every rendered card and every exported PNG's embedded metadata for anything that looks like a path, URL, email, repo name or prompt text from the fixtures' deliberately planted "canary" strings. Strip PNG metadata.
 - Verify zero network requests during `agent-wrapped` (Playwright network assertion).
 - Visual regression suite covering all 13 cards.
 - Dogfood with about 10 real users: ask "does it feel flattering and funny, or surveilling?" and "is it accurate?" Tune archetype weights and copy from the feedback.
@@ -204,3 +267,4 @@ Tagline idea: *Your year with your coding agent, wrapped.*
 3. Final check on the card wordmark ("WRAPPED") once the name is cleared.
 4. Handle on the card: ask the user at export time, or leave it blank by default?
 5. Rarity or "holo" variants in v1, or after launch?
+6. Should the card show how many agents were included (for example a small "ACROSS 3 AGENTS" line), and should multi-agent users get their own archetype (for example a "Juggler")?

@@ -1,8 +1,8 @@
 import type { PhraseKey } from "../metrics/types.js";
 
-export const AGENTS = ["codex", "claude", "cursor"] as const;
+export const AGENTS = ["codex", "claude", "cursor", "antigravity"] as const;
 export type Agent = (typeof AGENTS)[number];
-export type Provider = Agent | "antigravity";
+export type Provider = Agent;
 
 export function isAgent(value: string): value is Agent {
   return AGENTS.some((agent) => agent === value);
