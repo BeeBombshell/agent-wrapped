@@ -4,6 +4,7 @@ export const CARD_DIMENSIONS = {
   borderThickness: 16,
   panelWidth: 308,
   panelPadding: "18px 18px 16px",
+  panelBottomPadding: 16,
   checkerTilePx: 34,
   gridTilePx: 22,
 } as const;
@@ -12,6 +13,8 @@ export const TYPOGRAPHY = {
   displayFont: "'Bowlby One', sans-serif",
   monoFont: "'JetBrains Mono', monospace",
   wordmarkSizePx: 34,
+  // The display font’s text bounds extend below its 34px CSS line box.
+  wordmarkDescenderAllowancePx: 9,
   wordmarkMinHalfWidthPx: 112, // 100 + 12 clearance margin per DESIGN.md
 } as const;
 

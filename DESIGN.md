@@ -32,7 +32,7 @@ Source of truth for the approved look: the four artboards **Night Owl, Speedrunn
 | |  ---------------------   | |
 | |  LABEL            VALUE  | |  <- 4 stat rows, mono 11px / 800, dashed rules
 | |  ... x4                  | |
-| |  INGREDIENTS: ...        | |  <- mono 10.5px / 500, max 2 lines
+| |  INGREDIENTS: ...        | |  <- mono 10.5px / 500, max 3 lines
 | |        WRAPPED           | |  <- Bowlby One 34px, CENTERED, clear of curves
 | +--------------------------+ |
 +------------------------------+
@@ -56,7 +56,7 @@ Source of truth for the approved look: the four artboards **Night Owl, Speedrunn
 | Meta row | `THE · EST 2026` left, `@HANDLE` right. Handle is user-provided, optional (hide the right side if empty). |
 | Name | Bowlby One, line-height 1, margin `8px 0 10px`. Size per archetype so it fits 272px. |
 | Stats | 4 rows: `display:flex; justify-content:space-between; border-bottom:2px dashed <ink>55; padding:4px 0;`. Label max 22 chars, value max 8 chars. |
-| Ingredients | `INGREDIENTS:` in 800, then copy in 500. Max about 90 characters (2 lines). |
+| Ingredients | `INGREDIENTS:` in 800, then copy in 500. Max about 90 characters across up to 3 lines, as shown in the approved artboards. |
 | Wordmark | Bowlby One 34px, `text-align:center`, letter-spacing 0. |
 
 ---

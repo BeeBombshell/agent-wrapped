@@ -12,6 +12,6 @@
     }
   },
   "files": {
-    "includes": ["src/**", "fixtures/*.ts", "tests/**", "*.ts", "*.json"]
+    "includes": ["src/**", "fixtures/*.ts", "tests/**", "*.ts", "*.mjs", "*.json"]
   }
 }

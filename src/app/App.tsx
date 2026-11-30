@@ -1,6 +1,9 @@
 import { CARD_DIMENSIONS, TYPOGRAPHY } from "../design/tokens.js";
+import { Gallery } from "./Gallery.js";
 
 export function App() {
+  if (window.location.pathname.replace(/\/$/, "") === "/gallery") return <Gallery />;
+
   return (
     <main
       style={{
@@ -34,8 +37,9 @@ export function App() {
           AGENT WRAPPED
         </h1>
         <p style={{ fontSize: "12px", lineHeight: 1.6, margin: 0, color: "#a1a1aa" }}>
-          Project scaffold initialized. Card renderer and 13 die-cut archetype mascots arrive in
-          Phase 3.
+          <a href="/gallery" style={{ color: "inherit" }}>
+            Browse the 13 archetype cards
+          </a>
         </p>
       </section>
     </main>

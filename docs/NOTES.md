@@ -37,7 +37,7 @@ Observed on macOS during Phase 0 discovery (key structures only; zero user text 
 
 Per `PLAN.md` §1.6, conflicts or gaps discovered before implementation are recorded here:
 
-- **Reference Artboards Located:** All 13 Design canvas PNG artboards (`Archetype · <Name>.png`) are present in `public/cards/`. All 13 are `680 × 1240` (2×) RGBA PNGs with opaque white corner pixels; Phase 3 visual comparisons must account for this white backdrop while Phase 5 separately verifies 3× (`1020 × 1860`) transparent alpha=0 corners.
+- **Reference Artboards Located:** All 13 Design canvas PNG artboards (`Archetype · <Name>.png`) are present in `public/cards/`. All 13 are `680 × 1240` (2×) RGBA PNGs with opaque white corner pixels. Phase 3 Playwright comparisons capture the live 1× card at 2× device resolution against a white backdrop. Phase 5 separately verifies 3× (`1020 × 1860`) transparent alpha=0 corners.
 
 1. **Doc paths (`/` vs `/docs`):**
    - `PLAN.md` §2 lists `/docs` for `DESIGN.md`, `PLAN.md`, `NOTES.md`.
@@ -82,7 +82,8 @@ Per `PLAN.md` §5 ("No new dependency without a one-line reason in `NOTES.md`"):
 - `@biomejs/biome`: Single-tool linter and formatter replacing separate ESLint + Prettier configs.
 - `@fontsource/bowlby-one`, `@fontsource/jetbrains-mono`: Source packages providing local `.woff2` files (`Bowlby One` 400, `JetBrains Mono` 500 & 800) copied into `src/design/fonts/` for offline rendering and base64 PNG embedding.
 
-*(Playwright and PNG export library will be added and logged here when entering Phases 3 and 5.)*
+- `@playwright/test`: Runs the gallery in Chromium and captures the four approved cards for visual comparison.
+- `pngjs`, `pixelmatch`: Decode the gallery and Design canvas PNGs, compare their pixels, and emit a diff image on failure.
 
 ---
 
@@ -117,3 +118,16 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 - **Antigravity CLI import.** The IDE 2.8.0 lists a generic workbench chat export whose compatibility with agent trajectories is unverified. The CLI's `conversations` command has no export subcommand, and `--output-format stream-json` emits durations without absolute timestamps. The importer reads explicit CLI root conversation SQLite databases through the same private snapshot reader as Cursor. It queries only `trajectory_meta` and `steps`, uses the cascade ID for identity and the recorded step creation timestamp for activity, and reads the payload only for user prompt counts. Tool names come from step metadata. Denied attempts count as generic activity. Tool activity whose classification is unknown lowers tool coverage. Command classification and plan state are unverified. Desktop and IDE history remain outside the verified scope.
 - **Antigravity release gate.** Four controlled macOS CLI sessions on 1.5.15 and 1.5.20 each submitted a known prompt against a temporary file. Each version recorded one five-step denied-edit session and one eight-step successful-edit session. All 26 expected steps matched by count, kind, and order, with 26 recorded timestamps inside the corresponding capture windows. The successful runs produced one read-before-edit and changed the file as requested. The denied runs left the file unchanged. Empty, locked, incomplete, and changed databases are covered by synthetic tests. The importer requires a typed path and per-agent consent and has no automatic discovery.
 - **Verification.** Golden JSON files were captured from the pre-refactor CLI. The combined fixture exercises duplicate copies, provider-scoped IDs, a shared active day, interval union, and privacy canaries. The built CLI verified all 100,000 events in a synthetic Codex stream in 2.58 seconds on the development Mac (about 87 MiB peak RSS).
+
+## 7. Phase 2 Archetype Scoring
+
+- Scoring uses fixed local reference ranges. Each archetype drops unavailable signals and renormalizes the weights of its remaining signals. The fixed priority order resolves close scores. Fewer than ten sessions select Hatchling. The result exposes the contributing metric names separately from the shareable card model.
+- Diff size, changed-file count, and net lines measure captured Codex `apply_patch` proposals. Diff coverage excludes windows with unmeasurable edits, including deletions whose patch omits the removed contents. Subagent counts measure recognized Codex spawn requests. These counts describe logged requests.
+- A tool run spans the first through last tool event between prompts in a window with timing, tool, and prompt coverage. A subsequent prompt counts as an interruption. Topic switches count later prompts that begin with an explicit English detour phrase. Only the presence of a known marker is retained.
+- Cards substitute covered aggregate stats for unavailable design placeholders. Patch counts, topic markers, and tool run aggregates retain only counts, timestamps, or boolean flags. Existing `--legacy-json` output retains its original fields and counting rules.
+
+## 8. Phase 3 Card Renderer
+
+- The checked-in PNG artboards guided the reconstruction of the approved mascot geometry, spacing, copy, and dashed rules. The renderer allows the approved three lines of ingredients and places the Architect pill across the curve as shown on the canvas.
+- The renderer applies the greater of the canvas wordmark padding and the shape clearance formula with a 9 px allowance for the Bowlby One text bounds. All 13 pass the browser clearance and 4.5:1 contrast checks.
+- `/gallery` previews the same card components at 1× and at 3× in a horizontally scrolling row. `pnpm test:visual` saves desktop and mobile gallery previews and the four rendered cards under `test-results/`. It saves pixel diff images when a comparison reaches the 1% threshold.

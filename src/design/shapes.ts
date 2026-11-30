@@ -147,8 +147,7 @@ export function wordmarkOffset(shape: CardShape): number {
   const innerX = innerRadii(shape.outer);
   const innerY = shape.outerVertical ? innerRadii(shape.outerVertical) : innerX;
   const maxBottomY = Math.max(innerY[2], innerY[3]);
-  const bothCornersLarge = innerX[2] >= 80 && innerX[3] >= 80;
-  const baseline = bothCornersLarge ? 48 : Math.max(innerX[2], innerX[3]) >= 80 ? 60 : 8;
+  const baseline = 8;
 
   for (let d = baseline; d <= maxBottomY; d += 1) {
     const leftClear = availableHalfWidth(innerX[3], d, innerY[3]);
@@ -157,5 +156,5 @@ export function wordmarkOffset(shape: CardShape): number {
       return d;
     }
   }
-  return baseline;
+  return Math.max(baseline, maxBottomY);
 }

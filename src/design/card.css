@@ -1,0 +1,166 @@
+.wrapped-card {
+  box-sizing: border-box;
+  position: relative;
+  width: var(--card-width);
+  height: var(--card-height);
+  padding: var(--card-inset);
+  background:
+    repeating-conic-gradient(var(--card-check-a) 0 25%, var(--card-check-b) 0 50%) 0 0 /
+    var(--card-check-size) var(--card-check-size);
+  color: var(--card-ink);
+  font-family: var(--card-mono);
+  font-weight: 500;
+  text-align: left;
+}
+
+.wrapped-card__panel {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: var(--card-panel-padding);
+  background-color: var(--card-panel);
+  background-image: var(--card-grid);
+  background-size: var(--card-grid-size) var(--card-grid-size);
+}
+
+.wrapped-card__arc,
+.wrapped-card__pill {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  white-space: nowrap;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.wrapped-card__arc {
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 13px;
+  fill: currentColor;
+}
+
+.wrapped-card__pill {
+  top: 20px;
+  z-index: 1;
+  transform: translateX(-50%) rotate(-4deg);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--card-ink);
+  color: var(--card-panel);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.wrapped-card__mascot {
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  transform: translateX(-50%);
+  overflow: visible;
+}
+
+.wrapped-card[data-tagline="pill"] .wrapped-card__mascot {
+  top: 46px;
+}
+
+.wrapped-card__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 236px;
+  font-size: 11px;
+  line-height: 15.4px;
+  white-space: nowrap;
+}
+
+.wrapped-card[data-archetype="speedrunner"] .wrapped-card__meta {
+  margin-top: 237.5px;
+}
+
+.wrapped-card__handle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+
+.wrapped-card__name,
+.wrapped-card__wordmark {
+  font-family: var(--card-display);
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.wrapped-card__name {
+  margin: 8px 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wrapped-card[data-archetype="architect"] .wrapped-card__name {
+  margin-top: 7px;
+}
+
+.wrapped-card__stats {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14.2px;
+}
+
+.wrapped-card__stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0 6px;
+  /* Fixed dash rhythm preserves the canvas rules across browsers. */
+  background:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, currentColor 33.33%, transparent) 0 3.65px,
+      transparent 3.65px 5.476px
+    )
+    0 100% / 100% 2px no-repeat;
+  white-space: nowrap;
+}
+
+.wrapped-card__stat dd {
+  margin: 0;
+  text-align: right;
+}
+
+.wrapped-card__ingredients {
+  margin: 8.75px 0 0;
+  font-size: 10.5px;
+  line-height: 15.3px;
+  overflow-wrap: anywhere;
+}
+
+.wrapped-card__ingredients strong {
+  font-weight: 800;
+}
+
+.wrapped-card__wordmark {
+  position: absolute;
+  bottom: var(--card-wordmark-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: var(--card-wordmark-size);
+  text-align: center;
+}
+
+.wrapped-card:is(
+    [data-archetype="night-owl"],
+    [data-archetype="skeptic"],
+    [data-archetype="speedrunner"]
+  )
+  .wrapped-card__wordmark {
+  bottom: calc(var(--card-wordmark-bottom) + 0.5px);
+}

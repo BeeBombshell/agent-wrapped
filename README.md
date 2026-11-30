@@ -2,7 +2,7 @@
 
 **Your year with your coding agent, wrapped as a shareable die-cut sticker card.**
 
-Agent Wrapped is a local-first CLI (currently implementing Phase 1) designed to scan your local coding-agent session logs, compute privacy-safe behavioral metrics in memory, match you to one of **13 coding-agent archetypes**, and render a die-cut sticker card exported as a transparent **3× PNG (`1020 × 1860`)** ready to share.
+Agent Wrapped turns your year with coding agents into one of **13 archetype cards**. The CLI computes privacy-safe metrics from local session logs. The archetype engine scores those metrics, and the development gallery previews all 13 card designs with sample data. A local preview from your own history and transparent 3× PNG export are upcoming.
 
 > Source specifications: [PLAN.md](PLAN.md) · [DESIGN.md](DESIGN.md) · [decisions.md](decisions.md) · [docs/NOTES.md](docs/NOTES.md)
 
@@ -30,7 +30,7 @@ src/
   app/          # React preview & /gallery web shell
 fixtures/       # Synthetic session logs (13 archetypes + edge cases + privacy canaries)
 docs/           # NOTES.md (log schemas, reconciliation notes, dependency log)
-tests/          # Vitest unit, property, and privacy tests
+tests/          # Vitest unit and privacy tests, Playwright gallery checks
 ```
 
 ---
@@ -53,8 +53,12 @@ pnpm lint
 # Build CLI + UI bundle
 pnpm build
 
-# Start local UI preview (Vite)
+# Start Vite and open /gallery for the 1× and 3× card previews
 pnpm dev
+
+# Compare the four approved cards with the canvas artboards in Chromium
+pnpm exec playwright install chromium
+pnpm test:visual
 
 # Generate 13 deterministic synthetic logs
 pnpm fixtures:generate
@@ -100,8 +104,8 @@ Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONF
 | **0. Discovery & Scaffolding** | Stack, CI, local fonts, log schemas, fixture generator | Green scaffold, log discovery notes, and 13 reproducible synthetic fixtures | Complete |
 | **1. Ingestion & Metrics** | Streaming JSONL parsers + pure metric functions | `agent-wrapped stats --json` with initial session, prompt, and tool metrics | In Progress |
 | **1B. Multi-agent adapters** | Consent, Cursor desktop, Antigravity CLI import, combined metrics | Privacy-safe combined CLI report with per-provider coverage | Complete |
-| **2. Archetype Engine** | Normalized `[0,1]` scoring across 13 archetypes | Deterministic `CardModel` + 200-fixture balance check | Planned |
-| **3. Design System & Mascots** | Tokens, 13 shapes, SVG expression kit & mascots, `/gallery` | Pixel-verified cards, >= 4.5:1 contrast, wordmark clearance | Planned |
+| **2. Archetype Engine** | Normalized `[0,1]` scoring across 13 archetypes | Deterministic `CardModel` + 200-fixture balance check | Complete |
+| **3. Design System & Mascots** | Tokens, 13 shapes, SVG expression kit & mascots, `/gallery` | Pixel-verified cards, >= 4.5:1 contrast, wordmark clearance | Complete |
 | **4. Data-to-Card Integration** | Formatting, zero/edge fallbacks, CLI -> local browser flow | `agent-wrapped` renders real local history card | Planned |
 | **5. Export & Share** | 3× transparent PNG + backdrop export, base64 fonts | Cross-browser Playwright alpha=0 corner test (< 600 KB) | Planned |
 | **6. Reveal & Story (Optional)** | Reduced-motion-safe animation & story screens | Post-v1 enhancement | Optional |
