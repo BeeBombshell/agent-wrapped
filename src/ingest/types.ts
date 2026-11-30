@@ -25,6 +25,8 @@ export interface EventMeta {
   words?: number;
   phraseHits?: Partial<Record<PhraseKey, number>>;
   planMode?: boolean;
+  topicShift?: boolean;
+  subagentSpawn?: boolean;
   linesAdded?: number;
   linesRemoved?: number;
   files?: number;

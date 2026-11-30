@@ -15,12 +15,26 @@ const profiles = {
   delegator: { spawns: 3, minutes: 24 },
   streaker: { sessions: 24, spacingDays: 1 },
   diplomat: { prompt: "Please check this. Thanks! Sorry, please continue." },
-  detective: { commands: ["rg needle", "cat sample.ts", "cat test.ts", "apply_patch"] },
-  refactorer: { commands: ["apply_patch", "apply_patch", "apply_patch", "pnpm test"] },
-  "vibe-coder": { prompt: "Make it pop! Please continue.", minutes: 3 },
+  detective: {
+    commands: ["rg needle", "cat sample.ts", "cat test.ts", "apply_patch", "pnpm test"],
+    patchLines: [22, 22],
+  },
+  refactorer: {
+    commands: ["apply_patch", "apply_patch", "apply_patch", "pnpm test"],
+    patchLines: [1, 16],
+  },
+  "vibe-coder": {
+    prompt:
+      "Imagine opening this on a lazy Sunday with coffee in hand. Make the whole screen feel warm, playful and a little surprising. I want the details to feel like someone cared, but keep the page light and make the main action easy to find.",
+    minutes: 3,
+  },
   "yak-shaver": {
-    prompt: "First I need to fix these unrelated checks.",
     commands: ["pnpm test", "rg config", "cat manifest.json", "git status"],
+    detours: [
+      "First I need to fix these unrelated checks.",
+      "Switching gears, clean up the configuration.",
+      "Separate question, can you check the manifest?",
+    ],
   },
   hatchling: { sessions: 1, commands: [] },
 } satisfies Record<ArchetypeId, Profile>;
@@ -35,6 +49,8 @@ interface Profile {
   spawns?: number;
   minutes?: number;
   commands?: string[];
+  patchLines?: [added: number, removed: number];
+  detours?: string[];
 }
 
 const { values } = parseArgs({
@@ -66,13 +82,13 @@ for (const archetype of ARCHETYPE_IDS) {
       turn_id: sessionId,
       collaboration_mode_kind: profile.plan ? "plan" : "default",
     });
-    record(0, "response_item", {
-      type: "message",
-      role: "user",
-      content: [
-        { type: "input_text", text: profile.prompt ?? "Please inspect synthetic-canary-prompt." },
-      ],
-    });
+    const prompt = (second: number, text: string) =>
+      record(second, "response_item", {
+        type: "message",
+        role: "user",
+        content: [{ type: "input_text", text }],
+      });
+    prompt(0, profile.prompt ?? "Inspect and update the synthetic-canary-prompt fixture.");
 
     const call = (second: number, name: string, args: object, output = "completed") => {
       const callId = `call-${ordinal}`;
@@ -89,13 +105,23 @@ for (const archetype of ARCHETYPE_IDS) {
       });
     };
     let second = 2;
-    for (const command of profile.commands ?? ["git status"]) {
+    for (const [index, command] of (profile.commands ?? ["git status"]).entries()) {
+      const detour = profile.detours?.[index];
+      if (detour) prompt(second, detour);
       if (command === "apply_patch") {
+        const [added, removed] = profile.patchLines ?? [1, 1];
         record(second, "response_item", {
           type: "custom_tool_call",
           name: "apply_patch",
           call_id: `call-${ordinal}`,
-          input: "*** Begin Patch\n*** Update File: sample.ts\n@@\n-before\n+after\n*** End Patch",
+          input: [
+            "*** Begin Patch",
+            "*** Update File: sample.ts",
+            "@@",
+            ...Array.from({ length: removed }, (_, index) => `-before ${index}`),
+            ...Array.from({ length: added }, (_, index) => `+after ${index}`),
+            "*** End Patch",
+          ].join("\n"),
         });
       } else {
         call(second, "exec_command", { cmd: command });

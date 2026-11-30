@@ -3,7 +3,16 @@ import { ALLOWLISTED_PHRASES, type MetricKey, type Metrics, type MetricValues } 
 
 export { ALLOWLISTED_PHRASES, type MetricKey, type Metrics, type PhraseKey } from "./types.js";
 
-type Signal = "activity" | "timing" | "prompts" | "tools" | "plan" | "pending";
+type Signal =
+  | "activity"
+  | "timing"
+  | "prompts"
+  | "tools"
+  | "plan"
+  | "autonomy"
+  | "codexTools"
+  | "diff"
+  | "pending";
 
 const SIGNALS = {
   sessions: "timing",
@@ -18,16 +27,16 @@ const SIGNALS = {
   acceptRate: "pending",
   rejectRate: "pending",
   revertRate: "pending",
-  avgDiffLines: "pending",
-  filesPerChange: "pending",
+  avgDiffLines: "diff",
+  filesPerChange: "diff",
   testRuns: "tools",
   plannedFirstRate: "plan",
-  longestAutoRunMin: "pending",
-  interruptionsPerRun: "pending",
-  subagentsSpawned: "pending",
+  longestAutoRunMin: "autonomy",
+  interruptionsPerRun: "autonomy",
+  subagentsSpawned: "codexTools",
   readsBeforeEdit: "tools",
-  netLines: "pending",
-  topicSwitchesPerRun: "pending",
+  netLines: "diff",
+  topicSwitchesPerRun: "prompts",
   phrases: "prompts",
 } satisfies Record<MetricKey, Signal>;
 const METRIC_KEYS = Object.keys(SIGNALS) as MetricKey[];
@@ -91,6 +100,16 @@ interface ActiveSession {
   prompts: number;
   words: number;
   phrases: Partial<Metrics["phrases"]>;
+  linesAdded: number;
+  linesRemoved: number;
+  editedFiles: number;
+  measuredEdits: number;
+  subagentsSpawned: number;
+  topicSwitches: number;
+  toolRun?: { first: number; last: number };
+  longestToolRun: number;
+  toolRuns: number;
+  interruptions: number;
   gaps: Set<CaptureGap>;
 }
 
@@ -117,6 +136,46 @@ function createMetricsAccumulator(year: number, legacy = false) {
   let plannedSessions = 0;
   let edits = 0;
   let readsBeforeEdit = 0;
+  let measuredEdits = 0;
+  let toolRuns = 0;
+  let topicSwitches = 0;
+
+  function endToolRun(session: ActiveSession, interrupted: boolean): void {
+    if (!session.toolRun) return;
+    const { first, last } = session.toolRun;
+    session.longestToolRun = Math.max(session.longestToolRun, last - first);
+    session.toolRuns += 1;
+    if (interrupted) session.interruptions += 1;
+    delete session.toolRun;
+  }
+
+  function collectScoringSignals(session: ActiveSession, counts: Record<Signal, number>): void {
+    const { provider, gaps } = session;
+    if (!gaps.has("prompts")) topicSwitches += session.topicSwitches;
+    if (gaps.has("tools")) return;
+
+    if (!gaps.has("timing") && !gaps.has("prompts")) {
+      endToolRun(session, false);
+      counts.autonomy += 1;
+      metrics.longestAutoRunMin = Math.max(
+        metrics.longestAutoRunMin,
+        session.longestToolRun / MINUTE,
+      );
+      metrics.interruptionsPerRun += session.interruptions;
+      toolRuns += session.toolRuns;
+    }
+    if (provider !== "codex") return;
+
+    counts.codexTools += 1;
+    metrics.subagentsSpawned += session.subagentsSpawned;
+    if (session.measuredEdits !== session.edits) return;
+
+    counts.diff += 1;
+    measuredEdits += session.measuredEdits;
+    metrics.avgDiffLines += session.linesAdded + session.linesRemoved;
+    metrics.netLines += session.linesAdded - session.linesRemoved;
+    metrics.filesPerChange += session.editedFiles;
+  }
 
   function closeSession(session: ActiveSession): void {
     const { provider, first, last, gaps, plan } = session;
@@ -126,6 +185,9 @@ function createMetricsAccumulator(year: number, legacy = false) {
       prompts: 0,
       tools: 0,
       plan: 0,
+      autonomy: 0,
+      codexTools: 0,
+      diff: 0,
       pending: 0,
     };
     providerCounts.set(provider, counts);
@@ -155,6 +217,7 @@ function createMetricsAccumulator(year: number, legacy = false) {
       edits += session.edits;
       readsBeforeEdit += session.readsBeforeEdit;
     }
+    if (!legacy) collectScoringSignals(session, counts);
   }
 
   function add(event: NormalizedEvent): void {
@@ -185,6 +248,15 @@ function createMetricsAccumulator(year: number, legacy = false) {
         prompts: 0,
         words: 0,
         phrases: {},
+        linesAdded: 0,
+        linesRemoved: 0,
+        editedFiles: 0,
+        measuredEdits: 0,
+        subagentsSpawned: 0,
+        topicSwitches: 0,
+        longestToolRun: 0,
+        toolRuns: 0,
+        interruptions: 0,
         gaps: new Set(),
       };
       sessions.set(key, session);
@@ -195,6 +267,10 @@ function createMetricsAccumulator(year: number, legacy = false) {
     for (const gap of event.captureGaps ?? []) session.gaps.add(gap);
 
     if (event.kind === "prompt") {
+      if (!legacy) {
+        if (session.firstPromptSeen && event.meta?.topicShift) session.topicSwitches += 1;
+        endToolRun(session, true);
+      }
       if (
         !session.firstPromptSeen &&
         !session.firstToolSeen &&
@@ -213,12 +289,24 @@ function createMetricsAccumulator(year: number, legacy = false) {
     }
     if (event.kind === "activity") return;
 
+    if (!legacy) {
+      session.toolRun ??= { first: event.ts, last: event.ts };
+      session.toolRun.last = event.ts;
+      if (event.meta?.subagentSpawn) session.subagentsSpawned += 1;
+    }
     if (!session.firstToolSeen && event.meta?.planMode === true) session.plan = true;
     session.firstToolSeen = true;
     if (event.kind === "test") session.tests += 1;
     if (event.kind === "commit" && hour < 5) session.midnightCommits += 1;
     if (event.kind === "read") session.reads += 1;
     if (event.kind === "edit") {
+      const { linesAdded, linesRemoved, files } = event.meta ?? {};
+      if (linesAdded !== undefined && linesRemoved !== undefined && files !== undefined) {
+        session.measuredEdits += 1;
+        session.linesAdded += linesAdded;
+        session.linesRemoved += linesRemoved;
+        session.editedFiles += files;
+      }
       session.edits += 1;
       session.readsBeforeEdit += session.reads;
       session.reads = 0;
@@ -256,6 +344,10 @@ function createMetricsAccumulator(year: number, legacy = false) {
     const planDenominator = legacy ? metrics.sessions : observed("plan");
     metrics.plannedFirstRate = planDenominator ? plannedSessions / planDenominator : 0;
     metrics.readsBeforeEdit = edits ? readsBeforeEdit / edits : 0;
+    metrics.avgDiffLines /= Math.max(1, measuredEdits);
+    metrics.filesPerChange /= Math.max(1, measuredEdits);
+    metrics.interruptionsPerRun /= Math.max(1, toolRuns);
+    metrics.topicSwitchesPerRun = topicSwitches / Math.max(1, observed("prompts"));
     return metrics;
   }
 

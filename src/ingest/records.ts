@@ -29,6 +29,11 @@ export function prompt(parts: string[], planMode?: boolean): Activity | undefine
     meta: {
       words: text.split(/\s+/u).length,
       phraseHits,
+      ...(/^(?:first i need to|switching gears|separate question|unrelated question|new topic)\b/iu.test(
+        text,
+      )
+        ? { topicShift: true }
+        : {}),
       ...(planMode === undefined ? {} : { planMode }),
     },
   };
@@ -40,6 +45,9 @@ export function tool(name: unknown, command: unknown): Activity {
     case "update_plan":
     case "functions.update_plan":
       return { kind: "tool", meta: { planMode: true } };
+    case "spawn_agent":
+    case "functions.spawn_agent":
+      return { kind: "tool", meta: { subagentSpawn: true } };
     case "Edit":
     case "MultiEdit":
     case "Write":
@@ -73,6 +81,24 @@ export function tool(name: unknown, command: unknown): Activity {
   return { kind: "tool" };
 }
 
+function patchActivity(input: string): Activity {
+  const edit: Activity = { kind: "edit" };
+  const rows = input.trimEnd().split(/\r?\n/u);
+  if (rows[0] !== "*** Begin Patch" || rows.at(-1) !== "*** End Patch") return edit;
+
+  let linesAdded = 0;
+  let linesRemoved = 0;
+  let files = 0;
+  for (const row of rows.slice(1, -1)) {
+    // Delete File does not include the removed file's contents.
+    if (row.startsWith("*** Delete File: ")) return edit;
+    if (row.startsWith("*** Update File: ") || row.startsWith("*** Add File: ")) files += 1;
+    else if (row.startsWith("+")) linesAdded += 1;
+    else if (row.startsWith("-")) linesRemoved += 1;
+  }
+  return files > 0 ? { ...edit, meta: { files, linesAdded, linesRemoved } } : edit;
+}
+
 export function activitiesFromCodex(record: LogObject, planMode: boolean | undefined): Activity[] {
   const payload = asObject(record.payload);
   if (!payload) return [];
@@ -99,6 +125,13 @@ export function activitiesFromCodex(record: LogObject, planMode: boolean | undef
     return activity ? [activity] : [];
   }
   if (payload.type === "function_call" || payload.type === "custom_tool_call") {
+    if (
+      payload.type === "custom_tool_call" &&
+      (payload.name === "apply_patch" || payload.name === "functions.apply_patch") &&
+      typeof payload.input === "string"
+    ) {
+      return [patchActivity(payload.input)];
+    }
     let args: LogObject | undefined;
     if (
       (payload.name === "exec_command" || payload.name === "functions.exec_command") &&
