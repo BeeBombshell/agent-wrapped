@@ -136,7 +136,7 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 
 - The default CLI command uses the same source selection, consent, and metrics as `stats --json`. It prints a per-run URL and serves the built UI and its local fonts on loopback. The preview embeds only the formatted card model and an empty-history flag. The approved card artboards and gallery remain the visual reference. The browser suite saves desktop and narrow preview screenshots under `test-results/`.
 - Counts use fixed English notation with compact units when necessary. The copy tables prefer covered nonzero stats and retain a meaningful midnight peak. A covered zero can fill a row when there are too few alternatives. Missing coverage uses a dash. The optional CLI handle is capped at 20 Unicode code points.
-- Phase 1B's automatic notice for detected but excluded IDE history still needs implementation. The current preview includes only the sources supported by the existing adapters and explicitly approved by the user.
+- Phase 6 adds a notice when the default discovery finds Antigravity IDE history. The preview reads only supported sources with approval.
 
 ## 10. Phase 5 PNG Export
 
@@ -144,3 +144,8 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 - The Playwright export checks decode both formats for all 13 cards, verify the size budget and transparency along each curve, and sample the grid and checker border. The suite also checks clipboard export and share alt text. Updated desktop and narrow preview screenshots show the new controls in `test-results/`.
 - Native Safari and post-processing on X still need live verification. Playwright WebKit covers the export flow at the engine level.
 - The four approved-artboard screenshot comparisons pass on macOS. On Linux arm64 in the Playwright container, the same comparisons differ by 2.11–2.81% on both the Phase 4 baseline and Phase 5. The export comparisons use a live reference from the same browser and OS.
+
+## 11. Phase 6 Card Screen and Reveal
+
+- The preview shows a checker outline while metrics compute and labels the sources that contributed or were excluded. The manual theme preference is stored locally alongside consent settings.
+- The card screen has desktop and mobile screenshot baselines in light and dark for the Chromium runs on macOS and Linux. They cover the new layout, accent colors, and export controls. Browser tests also check that the reveal can be skipped and replayed without layout shifts, reduced motion suppresses animation, and theme and motion leave the exported PNG bytes identical.

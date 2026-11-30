@@ -7,7 +7,7 @@
 
 A local-first command that reads a person's coding-agent history, assigns them one **archetype** (a mascot character), and produces **one shareable die-cut card** (PNG, transparent outside the shape) for posting on X and elsewhere.
 
-**Non-goals (v1):** leaderboards, team or manager views, any upload of session data, a story-style multi-card flow (that is Phase 6, optional).
+**Non-goals (v1):** leaderboards, team or manager views, any upload of session data, a story-style multi-card flow (that is Phase 6B, optional).
 
 ## 1. Principles for the agent doing the work
 
@@ -95,7 +95,7 @@ type CardModel = {
 
 Time estimates are for one focused agent plus review; adjust as needed.
 
-**Suggested order:** 0, 1, 1B, then 2 and 3 (they can run in parallel), 4, 5, then **1C (IDE surfaces)**, then 7. Phase 6 stays optional.
+**Suggested order:** 0, 1, 1B, then 2 and 3 (they can run in parallel), 4, 5, then 6 (card screen and reveal) and **1C (IDE surfaces)** in either order, then 7. The story viewer (6B) stays optional.
 
 ### Phase 0: Discovery and scaffolding (0.5 to 1 day)
 
@@ -229,10 +229,30 @@ One combined report across all of a person's agents, with `--agent <name>` (repe
 - Export works in Chromium, Firefox and Safari; PNGs open correctly with transparency; file size under 600 KB.
 - Playwright test decodes the PNG and asserts alpha at the corners and a sample of outside pixels equals 0, and that the grid appears only inside the panel.
 
-### Phase 6 (optional): Reveal and story viewer (2 to 3 days)
+### Phase 6: Card screen and reveal animation (2 to 3 days)
 
-- A short reveal animation: checker border draws in, mascot pops, stats count up (respect `prefers-reduced-motion`).
-- Optional story mode: 5 to 8 swipeable screens (hours, rhythm, funny moments) ending on the share card. Only start after Phases 0 to 5 are shipped and validated.
+Reference: **DESIGN.md section 13** and the canvas boards *Card screen (light and dark)* and *Accent per archetype*.
+
+**Tasks**
+- **Card screen UI.** Replace the plain page with the minimal layout: eyebrow, headline, one line of copy, actions, privacy note, grid background and glow (DESIGN.md 13.1 and 13.2). Responsive: desktop split layout and mobile stack.
+- **Themes.** Light and true-black dark, following the system setting with a remembered manual toggle (13.3). The card stays identical in both.
+- **Accent system.** Implement the per-archetype accent tokens (light and dark columns in 13.4) and the glow rule. The accent applies to the eyebrow, the headline word, the logo mark and links. Add a contrast test for every archetype in both themes.
+- **Copy line.** Generate the one-line summary from two or three real stats per archetype using fixed templates (no user text). Keep it affectionate, never ranking.
+- **Actions.** Primary `Download PNG`, secondary `Copy image`, `More options` (backdrop download, alt text). Replace inline status text with a toast.
+- **Reveal animation.** Implement the sequence in DESIGN.md 13.5 with CSS (`opacity`, `transform`, `clip-path` only). Play once on first view, skippable by click or tap, replay button, actions usable at any time, and `prefers-reduced-motion` shows the final state.
+- **Export unaffected.** The PNG must not include the grid, glow, shadow, tilt or float; only the card.
+- Partial-coverage line under the copy (13.6).
+
+**Done when**
+- All 13 archetypes render the screen in light and dark with the right accent; contrast checks pass (3:1 for the headline word, 4.5:1 for small text).
+- Reveal runs at 60fps on a mid-range laptop and phone, with no layout shift, and can be skipped.
+- With reduced motion on, nothing animates.
+- The exported PNG is byte-identical regardless of theme, tilt or reveal state, and alpha at the corners is still 0.
+- Playwright screenshots (light and dark, desktop and mobile) are added to the visual regression suite.
+
+### Phase 6B (optional): Story viewer (2 to 3 days)
+
+- Optional story mode: 5 to 8 swipeable screens (hours, rhythm, funny moments) ending on the card screen. Start only after Phases 0 to 6 are shipped and validated.
 
 ### Phase 7: Privacy, QA and launch (1 to 2 days)
 
