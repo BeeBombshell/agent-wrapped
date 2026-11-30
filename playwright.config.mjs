@@ -12,7 +12,7 @@ export default defineConfig({
     deviceScaleFactor: 2,
   },
   webServer: {
-    command: `pnpm dev --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `pnpm dev --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`,
     url: baseURL,
   },
 });

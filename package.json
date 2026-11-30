@@ -13,7 +13,7 @@
     "build": "tsc -p tsconfig.build.json && vite build",
     "cli": "tsx src/cli/index.ts",
     "test": "vitest run",
-    "test:visual": "playwright test",
+    "test:visual": "pnpm build && playwright test",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",

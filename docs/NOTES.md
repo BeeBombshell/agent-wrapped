@@ -131,3 +131,9 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 - The checked-in PNG artboards guided the reconstruction of the approved mascot geometry, spacing, copy, and dashed rules. The renderer allows the approved three lines of ingredients and places the Architect pill across the curve as shown on the canvas.
 - The renderer applies the greater of the canvas wordmark padding and the shape clearance formula with a 9 px allowance for the Bowlby One text bounds. All 13 pass the browser clearance and 4.5:1 contrast checks.
 - `/gallery` previews the same card components at 1× and at 3× in a horizontally scrolling row. `pnpm test:visual` saves desktop and mobile gallery previews and the four rendered cards under `test-results/`. It saves pixel diff images when a comparison reaches the 1% threshold.
+
+## 9. Phase 4 Local Card Preview
+
+- The default CLI command uses the same source selection, consent, and metrics as `stats --json`. It prints a per-run URL and serves the built UI and its local fonts on loopback. The preview embeds only the formatted card model and an empty-history flag. The approved card artboards and gallery remain the visual reference. The browser suite saves desktop and narrow preview screenshots under `test-results/`.
+- Counts use fixed English notation with compact units when necessary. The copy tables prefer covered nonzero stats and retain a meaningful midnight peak. A covered zero can fill a row when there are too few alternatives. Missing coverage uses a dash. The optional CLI handle is capped at 20 Unicode code points.
+- Phase 1B's automatic notice for detected but excluded IDE history still needs implementation. The current preview includes only the sources supported by the existing adapters and explicitly approved by the user.

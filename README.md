@@ -2,7 +2,7 @@
 
 **Your year with your coding agent, wrapped as a shareable die-cut sticker card.**
 
-Agent Wrapped turns your year with coding agents into one of **13 archetype cards**. The CLI computes privacy-safe metrics from local session logs. The archetype engine scores those metrics, and the development gallery previews all 13 card designs with sample data. A local preview from your own history and transparent 3× PNG export are upcoming.
+Agent Wrapped turns your year with coding agents into one of **13 archetype cards**. The CLI computes privacy-safe metrics from approved local session logs and serves your card at a local browser URL. The development gallery previews all 13 designs with sample data. Transparent 3× PNG export is planned.
 
 > Source specifications: [PLAN.md](PLAN.md) · [DESIGN.md](DESIGN.md) · [decisions.md](decisions.md) · [docs/NOTES.md](docs/NOTES.md)
 
@@ -56,15 +56,15 @@ pnpm build
 # Start Vite and open /gallery for the 1× and 3× card previews
 pnpm dev
 
-# Compare the four approved cards with the canvas artboards in Chromium
+# Compare the four approved artboards and check the CLI preview in Chromium
 pnpm exec playwright install chromium
 pnpm test:visual
 
 # Generate 13 deterministic synthetic logs
 pnpm fixtures:generate
 
-# Read a fixture in UTC to match its intended local activity hours
-TZ=UTC pnpm cli stats --json --year 2026 --logs codex=fixtures/generated/night-owl
+# Render a fixture in UTC to match its intended local activity hours
+TZ=UTC pnpm cli --year 2026 --logs codex=fixtures/generated/night-owl
 
 # Discover local Codex CLI, Claude Code, and Cursor desktop history
 pnpm cli stats --json
@@ -75,7 +75,9 @@ pnpm cli --help
 
 ## CLI
 
-`pnpm cli stats --json` discovers local Codex CLI and Claude Code JSONL, plus Cursor desktop chat and agent history on macOS. The CLI asks per agent before reading history and remembers your choices under `${XDG_CONFIG_HOME:-~/.config}/agent-wrapped/consent`. With non-interactive input, it reads previously approved sources and skips sources awaiting a decision. `--approve-agent` grants access explicitly and `--deny-agent` revokes it.
+After `pnpm build`, run `pnpm cli` and open the printed URL to view your card. Add `--handle @yourname` to include a handle. Press Ctrl+C to stop the local preview server. The same source and year flags work for the card and the JSON stats report.
+
+The CLI discovers local Codex CLI and Claude Code JSONL, plus Cursor desktop chat and agent history on macOS. It asks per agent before reading history and remembers your choices under `${XDG_CONFIG_HOME:-~/.config}/agent-wrapped/consent`. With non-interactive input, it reads previously approved sources and skips sources awaiting a decision. `--approve-agent` grants access explicitly and `--deny-agent` revokes it.
 
 ```bash
 # Report Cursor only using the normal macOS discovery path
@@ -106,7 +108,7 @@ Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONF
 | **1B. Multi-agent adapters** | Consent, Cursor desktop, Antigravity CLI import, combined metrics | Privacy-safe combined CLI report with per-provider coverage | Complete |
 | **2. Archetype Engine** | Normalized `[0,1]` scoring across 13 archetypes | Deterministic `CardModel` + 200-fixture balance check | Complete |
 | **3. Design System & Mascots** | Tokens, 13 shapes, SVG expression kit & mascots, `/gallery` | Pixel-verified cards, >= 4.5:1 contrast, wordmark clearance | Complete |
-| **4. Data-to-Card Integration** | Formatting, zero/edge fallbacks, CLI -> local browser flow | `agent-wrapped` renders real local history card | Planned |
+| **4. Data-to-Card Integration** | Formatting, zero/edge fallbacks, CLI -> local browser flow | `agent-wrapped` renders a card from approved local history | Complete |
 | **5. Export & Share** | 3× transparent PNG + backdrop export, base64 fonts | Cross-browser Playwright alpha=0 corner test (< 600 KB) | Planned |
 | **6. Reveal & Story (Optional)** | Reduced-motion-safe animation & story screens | Post-v1 enhancement | Optional |
 | **7. Privacy QA & Launch** | Canary leak audit, PNG metadata strip, zero-network check | Release-ready CLI & screenshots | Planned |
@@ -116,5 +118,5 @@ Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONF
 ## Privacy Guarantee (Design Contract)
 
 - `/ingest` retains only word counts and fixed allowlist counts from prompt text (`please`, `thanks`, `sorry`, `continue`, `areYouSure`, `why`).
-- Optional `@handle` on the card will be user-entered only (never auto-populated from git/email config, max 20 chars).
+- The optional `@handle` comes from `--handle` and is capped at 20 characters.
 - Phase 7 will enforce automated canary-string audits across rendered DOM and exported PNG metadata, plus Playwright zero-network-request assertions.

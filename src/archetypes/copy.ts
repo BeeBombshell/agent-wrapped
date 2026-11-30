@@ -1,48 +1,27 @@
+import { COPY_LIMITS } from "../design/tokens.js";
 import type { MetricKey, Metrics } from "../metrics/types.js";
+import { formatCount as count, formatDuration as duration } from "./format.js";
 import type { ArchetypeId, CardModel, CardStat } from "./types.js";
 
 interface StatDefinition {
   label: string;
   metric?: MetricKey;
   format: (metrics: Metrics) => string;
-}
-
-const VALUE_LIMIT = 8;
-const integer = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const shortUnit: Readonly<Record<string, string>> = {
-  " WORDS": "W",
-  " LINES": "L",
-  " DAYS": "D",
-};
-
-function count(value: number, suffix = "", prefix = "", oneDecimal = false): string {
-  if (!Number.isFinite(value)) return "—";
-  const normal = `${prefix}${(oneDecimal ? decimal : integer).format(value)}${suffix}`;
-  if (normal.length <= VALUE_LIMIT) return normal;
-  const unit = shortUnit[suffix] ?? suffix;
-  const abbreviated = `${prefix}${compact.format(value)}${unit}`;
-  if (abbreviated.length <= VALUE_LIMIT) return abbreviated;
-  return `${value.toExponential(0)}${unit}`;
-}
-
-function duration(minutes: number): string {
-  if (!Number.isFinite(minutes)) return "—";
-  const rounded = Math.round(minutes);
-  const hours = Math.floor(rounded / 60);
-  const remainder = rounded % 60;
-  if (hours === 0) return count(remainder, "M");
-  const formatted = `${hours}H ${remainder}M`;
-  return remainder && formatted.length <= VALUE_LIMIT ? formatted : count(hours, "H");
+  isZero?: (metrics: Metrics) => boolean;
 }
 
 function stat<K extends MetricKey>(
   label: string,
   metric: K,
   format: (value: Metrics[K]) => string,
+  keepZero = false,
 ): StatDefinition {
-  return { label, metric, format: (metrics) => format(metrics[metric]) };
+  return {
+    label,
+    metric,
+    format: (metrics) => format(metrics[metric]),
+    isZero: (metrics) => !keepZero && metrics[metric] === 0,
+  };
 }
 
 const number = (value: number) => count(value);
@@ -52,7 +31,9 @@ const lines = (value: number) => count(value, " LINES");
 const percent = (value: number) => count(value * 100, "%");
 
 const sessions = stat("SESSIONS", "sessions", number);
-const hours = stat("HRS W/ AGENT", "hours", number);
+const hours = stat("HRS W/ AGENT", "hours", (value) =>
+  value > 0 && value < 0.5 ? "<1" : number(value),
+);
 const run = stat("LONGEST RUN", "longestSessionMin", duration);
 const activeDays = stat("ACTIVE DAYS", "activeDays", number);
 const streak = stat("LONGEST STREAK", "longestStreakDays", (value) => count(value, " DAYS"));
@@ -70,14 +51,17 @@ const subagents = stat("SUBAGENTS SPAWNED", "subagentsSpawned", number);
 const netLines = stat("NET LINES", "netLines", number);
 const switches = stat("TOPIC SWITCHES PER RUN", "topicSwitchesPerRun", fraction);
 
-function daysOff(metrics: Metrics): string {
+function daysOff(metrics: Metrics): number {
   const { year, activeDays: active } = metrics;
   const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  return count(Math.max(0, (leap ? 366 : 365) - active));
+  return Math.max(0, (leap ? 366 : 365) - active);
 }
 
 function phrase(label: string, key: keyof Metrics["phrases"]): StatDefinition {
-  return stat(label, "phrases", (values) => count(values[key], "X"));
+  return {
+    ...stat(label, "phrases", (values) => count(values[key], "X")),
+    isZero: (metrics) => metrics.phrases[key] === 0,
+  };
 }
 
 const continued = phrase('"CONTINUE" SAID', "continue");
@@ -95,7 +79,12 @@ interface CardCopy {
 const COPY = {
   "night-owl": {
     primary: [
-      stat("PEAK HOUR", "peakHour", (hour) => `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`),
+      stat(
+        "PEAK HOUR",
+        "peakHour",
+        (hour) => `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`,
+        true,
+      ),
       hours,
       run,
       lateCommits,
@@ -149,7 +138,12 @@ const COPY = {
       streak,
       activeDays,
       weekends,
-      { label: "DAYS OFF", metric: "activeDays", format: daysOff },
+      {
+        label: "DAYS OFF",
+        metric: "activeDays",
+        format: (metrics) => number(daysOff(metrics)),
+        isZero: (metrics) => daysOff(metrics) === 0,
+      },
     ],
     fallback: [sessions, hours, run],
     ingredients: "Daily momentum, one unbroken chain and a calendar with suspiciously few gaps.",
@@ -195,23 +189,26 @@ export function buildCard(
 ): CardModel {
   const { primary, fallback, ingredients } = COPY[archetype];
   const definitions: readonly StatDefinition[] = [...primary, ...fallback];
-  const available = definitions.filter(({ metric }) => !metric || !unavailable.has(metric));
-  const missing = definitions.filter(({ metric }) => metric && unavailable.has(metric));
-  const selected = [...available, ...missing].slice(0, 4);
+  const ranked = definitions.map(({ label, metric, format, isZero }) => {
+    const value = metric && unavailable.has(metric) ? "—" : format(metrics);
+    const rank = value === "—" ? 2 : isZero?.(metrics) ? 1 : 0;
+    return { label, value, rank };
+  });
+  const selected = ranked.sort((a, b) => a.rank - b.rank).slice(0, 4);
   if (archetype === "hatchling") {
     // The mood row stays last when coverage changes the numeric rows above it.
-    selected.sort((a, b) => Number(a.metric === undefined) - Number(b.metric === undefined));
+    selected.sort((a, b) => Number(a.label === "MOOD") - Number(b.label === "MOOD"));
   }
   const stats = selected.map(
-    ({ label, metric, format }): CardStat => ({
-      label,
-      value: metric && unavailable.has(metric) ? "—" : format(metrics),
-    }),
+    ({ label, value }): CardStat => ({ label, value }),
   ) as CardModel["stats"];
+  const displayHandle = Array.from(handle?.trim().replace(/^@/, "").trim() ?? "")
+    .slice(0, COPY_LIMITS.handleMaxChars)
+    .join("");
 
   return {
     archetype,
-    ...(handle !== undefined ? { handle } : {}),
+    ...(displayHandle ? { handle: displayHandle } : {}),
     stats,
     ingredients,
     year: metrics.year,

@@ -1,0 +1,31 @@
+body:has(.card-preview) {
+  margin: 0;
+  background: #f2efe9;
+  color: #211c25;
+}
+
+.card-preview {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 24px 0 32px;
+  font-family: system-ui, sans-serif;
+  text-align: center;
+}
+
+.card-preview h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.card-preview > p {
+  margin: 0 12px;
+  font-size: 14px;
+}
+
+@media (max-width: 355px) {
+  .card-preview [data-card] {
+    zoom: 0.9;
+  }
+}

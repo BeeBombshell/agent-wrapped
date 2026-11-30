@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
+import { selectArchetype } from "../archetypes/index.js";
 import {
   AGENTS,
   type Agent,
@@ -10,6 +11,7 @@ import {
 } from "../ingest/index.js";
 import { computeLegacyMetrics, computeStreamingMetrics } from "../metrics/index.js";
 import { approveSources } from "./consent.js";
+import { PreviewError, preparePreview } from "./preview.js";
 
 const VERSION = "0.1.0";
 
@@ -20,6 +22,7 @@ function printHelp(): void {
 Your year with your coding agent, wrapped as a shareable die-cut sticker card.
 
 Usage:
+  agent-wrapped [options]
   agent-wrapped stats --json [options]
 
 Options:
@@ -30,7 +33,8 @@ Options:
                            Antigravity requires an explicit CLI database or directory
   --approve-agent <name>   Remember permission to read an agent locally (repeatable)
   --deny-agent <name>      Remember a decision to deny access (repeatable)
-  --legacy-json            Use the Phase 1 JSON schema and counting rules
+  --handle <name>          Include an optional handle on the card (20 characters)
+  --legacy-json            Use the Phase 1 JSON schema and counting rules for stats
   --help, -h               Show this help message
   --version, -v            Show version`);
 }
@@ -55,6 +59,7 @@ async function main(): Promise<void> {
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
       json: { type: "boolean" },
+      handle: { type: "string" },
       year: { type: "string" },
       logs: { type: "string", multiple: true },
       agent: { type: "string", multiple: true },
@@ -64,7 +69,7 @@ async function main(): Promise<void> {
     },
   });
 
-  if (values.help || (positionals.length === 0 && process.argv.length === 2)) {
+  if (values.help) {
     printHelp();
     return;
   }
@@ -72,10 +77,10 @@ async function main(): Promise<void> {
     console.log(VERSION);
     return;
   }
-  if (positionals.length !== 1 || positionals[0] !== "stats" || !values.json) {
-    throw new UsageError(
-      "Usage: agent-wrapped stats --json [--year YYYY] [--agent name] [--logs agent=path]",
-    );
+  const stats = positionals.length === 1 && positionals[0] === "stats" && values.json;
+  const preview = positionals.length === 0 && !values.json && !values["legacy-json"];
+  if ((!stats && !preview) || (stats && values.handle !== undefined)) {
+    throw new UsageError("Run agent-wrapped --help for usage.");
   }
   if (values.year !== undefined && !/^[1-9]\d{3}$/.test(values.year)) {
     throw new UsageError("--year requires a four-digit calendar year.");
@@ -89,21 +94,33 @@ async function main(): Promise<void> {
     throw new UsageError("Choose either --approve-agent or --deny-agent for each agent.");
   }
 
+  const explicitSources = values.logs
+    ?.map(typedLog)
+    .filter(({ agent }) => !agents || agents.includes(agent));
+  const previewPage = preview ? await preparePreview() : undefined;
   const onDiagnostic = (message: string) => console.error(message);
-  const sources =
-    values.logs?.map(typedLog).filter(({ agent }) => !agents || agents.includes(agent)) ??
-    (await discoverSources(agents, onDiagnostic));
+  const sources = explicitSources ?? (await discoverSources(agents, onDiagnostic));
   const approvedAgents = await approveSources(sources, grants, revocations);
   const events = streamSessionEvents({ year, sources, approvedAgents, onDiagnostic });
-  const metrics = values["legacy-json"]
-    ? await computeLegacyMetrics(events, year)
-    : await computeStreamingMetrics(events, year);
+  if (values["legacy-json"]) {
+    console.log(JSON.stringify(await computeLegacyMetrics(events, year), null, 2));
+    return;
+  }
+
+  const metrics = await computeStreamingMetrics(events, year);
+  if (previewPage) {
+    const { card } = selectArchetype(metrics, values.handle);
+    const url = await previewPage({ card, hasActivity: metrics.sessions > 0 });
+    console.log(`Open your local card at ${url}\nPress Ctrl+C when finished.`);
+    return;
+  }
+
   console.log(JSON.stringify(metrics, null, 2));
 }
 
 main().catch((error: NodeJS.ErrnoException) => {
   const code = error.code ?? "";
-  if (error instanceof UsageError) {
+  if (error instanceof UsageError || error instanceof PreviewError) {
     console.error(error.message);
   } else if (code.startsWith("ERR_PARSE_ARGS")) {
     console.error("Invalid command-line arguments. Run agent-wrapped --help for usage.");
