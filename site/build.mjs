@@ -3,7 +3,7 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { installCommand, site, testerCommand, testerRelease } from "./site.config.mjs";
+import { archetypes, installCommand, site, testerCommand, testerRelease } from "./site.config.mjs";
 
 const project = fileURLToPath(new URL(".", import.meta.url));
 const source = join(project, "public");
@@ -56,6 +56,22 @@ const projectLinks = [
   xUrl ? `<a href="${escapeHtml(xUrl)}">X</a>` : "",
 ].join("");
 
+const cardPath = (id) => `/assets/cards/${id}.webp`;
+const archetypePreview = archetypes.slice(0, 7).map(([id, name]) => `
+  <li><a href="/gallery/#${id}">
+    <img src="${cardPath(id)}" width="680" height="1240" alt="${escapeHtml(name)}" loading="lazy" />
+  </a></li>`).join("");
+const galleryCards = archetypes.map(([id, name, description], index) => `
+  <article class="gallery-card" id="${id}">
+    <a class="gallery-card__art" href="${cardPath(id)}" aria-label="View full-size ${escapeHtml(name)} sticker">
+      <img src="${cardPath(id)}" width="680" height="1240" alt=""${index < 3 ? "" : ' loading="lazy"'} />
+    </a>
+    <div class="gallery-card__caption">
+      <h2>${escapeHtml(name)}</h2>
+      <p>${escapeHtml(description)}</p>
+    </div>
+  </article>`).join("");
+
 function metadata(route) {
   if (!siteOrigin || !route) return "";
   const canonical = `${siteOrigin}${route}`;
@@ -73,6 +89,7 @@ await mkdir(output, { recursive: true });
 await cp(join(source, "assets"), join(output, assetPath), { recursive: true });
 for (const entry of [
   ["index.html", "/"],
+  ["gallery/index.html", "/gallery/"],
   ["test/index.html", "/test/"],
   ["test/thanks/index.html", ""],
   ["privacy/index.html", "/privacy/"],
@@ -86,6 +103,8 @@ for (const entry of [
     .replaceAll("<!-- npm-url -->", escapeHtml(httpsUrl(site.npm)))
     .replaceAll("<!-- site-metadata -->", metadata(route))
     .replaceAll("<!-- project-links -->", projectLinks)
+    .replaceAll("<!-- archetype-preview -->", archetypePreview)
+    .replaceAll("<!-- gallery-cards -->", galleryCards)
     .replaceAll(
       "<!-- share-link -->",
       `<a class="hashtag" href="${escapeHtml(post.href)}">#AgentWrapped</a>`,
@@ -122,7 +141,7 @@ ${assetPath}*
     join(output, "_routes.json"),
     JSON.stringify({ version: 1, include: ["/api/feedback"], exclude: [] }),
   );
-  await writeFile(join(output, "_redirects"), "/test /test/ 308\n/privacy /privacy/ 308\n");
+  await writeFile(join(output, "_redirects"), "/gallery /gallery/ 308\n/test /test/ 308\n/privacy /privacy/ 308\n");
 }
 await writeFile(
   join(output, "robots.txt"),

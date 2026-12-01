@@ -339,8 +339,119 @@ button:disabled {
 .card-grid li {
   width: min(calc((100% - 84px) / 7), 153px);
 }
+.card-grid a {
+  display: block;
+}
 .card-grid img {
   width: 100%;
+}
+.archetypes__browse {
+  margin-top: 28px;
+  background: var(--lavender);
+  color: var(--ink);
+}
+.archetypes__browse:hover {
+  background: var(--white);
+}
+.archetypes__browse:focus-visible {
+  outline-color: var(--lavender);
+}
+
+.gallery-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px 12px;
+  padding-block: 12px 64px;
+}
+.gallery-intro {
+  grid-column: span 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: clamp(20px, 4vw, 56px);
+  background: var(--ink);
+  color: var(--page);
+}
+.gallery-intro h1 {
+  font-size: clamp(2rem, 5.5vw, 5rem);
+  letter-spacing: -0.025em;
+}
+.gallery-intro p {
+  max-width: 38ch;
+  font-size: 1.125rem;
+}
+.gallery-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--share);
+  scroll-margin-top: 16px;
+}
+.gallery-card__art {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  min-height: 0;
+  padding: 12px;
+  background: var(--lavender);
+}
+.gallery-card:nth-of-type(even) .gallery-card__art {
+  background: var(--peach);
+}
+.gallery-card__art img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.gallery-card__art:focus-visible {
+  outline-offset: -4px;
+}
+.gallery-card__caption {
+  flex: 1;
+  padding: clamp(10px, 1.4vw, 18px);
+}
+.gallery-card__caption h2 {
+  font-size: clamp(0.9375rem, 2.15vw, 1.625rem);
+}
+.gallery-card__caption p {
+  margin-top: 8px;
+  line-height: 1.45;
+}
+.gallery-card:target .gallery-card__caption {
+  background: var(--ink);
+  color: var(--page);
+}
+
+@media (max-width: 800px) {
+  .gallery-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 8px;
+  }
+  .gallery-intro {
+    grid-column: 1 / -1;
+  }
+  .gallery-card__art {
+    padding: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-intro > *,
+  .gallery-card:nth-of-type(-n + 3) > * {
+    animation: deal-card 420ms ease-out backwards;
+  }
+  .gallery-intro p,
+  .gallery-card:nth-of-type(-n + 3) .gallery-card__caption {
+    animation-delay: 75ms;
+  }
+  .gallery-card__art img {
+    transition: transform 200ms ease-out;
+  }
+  .gallery-card__art:hover img {
+    transform: translateY(-4px);
+  }
 }
 
 .steps {
