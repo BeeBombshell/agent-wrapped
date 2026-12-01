@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy | Agent Wrapped</title>
+    <meta
+      name="description"
+      content="How Agent Wrapped keeps session history local and handles website analytics and tester feedback."
+    />
+    <!-- site-metadata -->
+    <link rel="icon" href="/assets/checker.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="/assets/bowlby-one-latin-400-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/assets/site.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header frame">
+      <a class="wordmark" href="/"
+        ><img src="/assets/checker.svg" width="18" height="18" alt="" />Agent Wrapped</a
+      >
+      <a class="button" href="/test/">Tester guide</a>
+    </header>
+    <main id="main" class="frame article-layout">
+      <h1>Privacy</h1>
+      <section>
+        <h2>The CLI and your card</h2>
+        <p>
+          Agent Wrapped reads only the local histories you approve. You can choose among detected
+          sources and change your saved choices with <code>--choose-sources</code>. Choices and
+          preview theme preferences are stored on your computer.
+        </p>
+        <p>
+          The CLI computes metrics on your computer. It extracts counts and timings, including
+          counts for a small list of fixed phrases. The card does not contain raw prompts, code,
+          repository names, or file paths. If you supply a handle, it appears on the card.
+        </p>
+        <p>
+          The card preview is served from a local loopback address and the CLI sends no analytics.
+          The exported PNG stays on your device until you choose to share it. Installing the CLI
+          with <code>npx</code> can contact the npm registry to download software.
+        </p>
+      </section>
+      <section>
+        <h2>Website analytics</h2>
+        <p>
+          <!-- analytics-status -->
+          When enabled, Plausible measures landing page views, referrers and campaign tags, and
+          successful install-command copies. The copy event records the button position: hero,
+          steps, or footer.
+        </p>
+        <p>
+          Plausible uses no cookies or cross-site tracking. It uses the request IP address and user
+          agent to estimate location and count daily visits without storing the raw IP address. It
+          reports browser, operating system, and device type. The site skips analytics when Do Not
+          Track or Global Privacy Control is enabled. See the
+          <a href="https://plausible.io/data-policy">Plausible data policy</a>.
+        </p>
+      </section>
+      <section id="tester-feedback">
+        <h2>Tester feedback</h2>
+        <p>
+          Submitting the tester form sends your answers and any contact details you choose to
+          provide to the project maintainers. We use this feedback to improve the tool and follow up
+          if you include contact details. The form records the submission time and accepts text
+          only. Keep your raw logs, prompts, secrets, private preview URL, and screenshots with
+          personal details on your computer.
+        </p>
+      </section>
+    </main>
+    <footer class="frame article-footer"><a href="/">Agent Wrapped home</a></footer>
+  </body>
+</html>
