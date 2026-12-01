@@ -106,22 +106,24 @@ for (const entry of [
   await writeFile(target, html);
 }
 
-const plausibleOrigin = analytics ? " https://plausible.io" : "";
-await writeFile(
-  join(output, "_headers"),
-  `/*
+if (!process.argv.includes("--vercel")) {
+  const plausibleOrigin = analytics ? " https://plausible.io" : "";
+  await writeFile(
+    join(output, "_headers"),
+    `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Content-Security-Policy: default-src 'self'; script-src 'self'${plausibleOrigin}; connect-src 'self'${plausibleOrigin}; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'
 ${assetPath}*
   Cache-Control: public, max-age=31536000, immutable
 `,
-);
-await writeFile(
-  join(output, "_routes.json"),
-  JSON.stringify({ version: 1, include: ["/api/feedback"], exclude: [] }),
-);
-await writeFile(join(output, "_redirects"), "/test /test/ 308\n/privacy /privacy/ 308\n");
+  );
+  await writeFile(
+    join(output, "_routes.json"),
+    JSON.stringify({ version: 1, include: ["/api/feedback"], exclude: [] }),
+  );
+  await writeFile(join(output, "_redirects"), "/test /test/ 308\n/privacy /privacy/ 308\n");
+}
 await writeFile(
   join(output, "robots.txt"),
   "User-agent: *\nDisallow: /test/thanks/\nDisallow: /api/\n",

@@ -1,6 +1,6 @@
 # Agent Wrapped website
 
-The public site lives in this directory of the CLI repository. The source is plain HTML, CSS, and JavaScript. The approved desktop reference is in [landing/index.html](landing/index.html). The production build only publishes files from `site/public/` and the Pages feedback function.
+The public site lives in this directory of the CLI repository. The source is plain HTML, CSS, and JavaScript. The approved desktop reference is in [landing/index.html](landing/index.html). The build publishes `site/public/` and the feedback endpoint for the chosen host.
 
 ## Build and preview
 
@@ -24,6 +24,15 @@ npx wrangler pages dev dist --d1 FEEDBACK_DB=00000000-0000-4000-8000-00000000000
 
 Open the local URL printed by Wrangler and submit a sample at `/test/`.
 
+## Deploy with Vercel
+
+1. Import the GitHub repository as a **new Vercel project** and select `site` as the Root Directory. Select **Other** as the framework preset. [vercel.json](vercel.json) sets the build command and output directory. Set `SITE_URL` to `https://wrapped.beebombshell.com` or the subdomain you plan to use.
+2. To accept tester feedback, connect a Neon Postgres database to this project through the Vercel Marketplace. Use the Neon SQL Editor to run [feedback.postgres.sql](feedback.postgres.sql) on the production branch. Verify that the Vercel project has `DATABASE_URL` for Production. For previews that accept feedback, use an initialized preview database branch.
+3. In the new project's **Settings → Domains**, add `wrapped.beebombshell.com` or your chosen subdomain. If Vercel asks for a DNS record, add the exact CNAME it shows for that subdomain at the DNS provider for `beebombshell.com`.
+4. Redeploy after setting the environment variables. Open `/test/`, submit a sample, and verify the new row in the Neon SQL Editor.
+
+[Vercel build settings](https://vercel.com/docs/builds/configure-a-build) · [Neon integration](https://vercel.com/marketplace/neon) · [Vercel custom domains](https://vercel.com/docs/domains/set-up-custom-domain)
+
 ## Deploy with Cloudflare Pages
 
 1. Connect this GitHub repo to a Pages project. Set the root to `site`, build command to `node build.mjs`, build output directory to `dist`, and Node version to 22 or newer. Enable preview deployments for pull request branches.
@@ -38,7 +47,7 @@ The custom domain, Plausible installation and D1 bindings live in the host accou
 
 ## Review feedback
 
-Use the D1 console to inspect responses. Keep access limited to the maintainers reviewing tester feedback. The form accepts only text, and follow-up details are optional.
+Use the Neon SQL Editor or D1 console to inspect responses. Keep access limited to the maintainers reviewing tester feedback. The form accepts only text, and follow-up details are optional.
 
 ```sql
 SELECT id, submitted_at, answers FROM tester_feedback ORDER BY id DESC;
