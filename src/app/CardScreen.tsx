@@ -180,7 +180,6 @@ export function CardScreen({ bootstrap }: { bootstrap: PreviewBootstrap }) {
       <p className="card-screen__toast" role="status">
         {toast}
       </p>
-      <footer className="card-screen__footer">Made on your device. Nothing was uploaded.</footer>
     </div>
   );
 }

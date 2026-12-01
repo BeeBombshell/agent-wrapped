@@ -15,6 +15,10 @@ export function CardExport({
   showToast: (message: string, persistent?: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [draftBlocked, setDraftBlocked] = useState(false);
+  const [shareHelp, setShareHelp] = useState(
+    "Copies your sticker so you can paste it into the draft.",
+  );
   const { name, tagline } = ARCHETYPE_DESIGNS[model.archetype];
   const altText = formatCardAltText({
     archetypeName: name,
@@ -29,18 +33,24 @@ export function CardExport({
   const post = new URL("https://x.com/intent/tweet");
   post.searchParams.set(
     "text",
-    [`My ${model.year} #AgentWrapped archetype is ${name}.`, highlights.join("\n"), "What’s yours?"]
+    [
+      `My ${model.year} #AgentWrapped archetype is ${name}.`,
+      highlights.join("\n"),
+      "What’s your AI coding archetype?",
+    ]
       .filter(Boolean)
       .join("\n\n"),
   );
   post.searchParams.set("url", `${PUBLIC_SITE}/`);
 
-  async function exportImage(action: "download" | "backdrop" | "copy") {
+  async function exportImage(action: "download" | "backdrop" | "copy" | "share") {
     const element = card.current;
-    if (!element || busy) return;
-    if (action === "copy" && (!navigator.clipboard?.write || !window.ClipboardItem)) {
-      showToast("Image copying is unavailable in this browser. Download the PNG instead.");
-      return;
+    if (!element || busy) return false;
+    const copying = action === "copy" || action === "share";
+    if (copying && (!navigator.clipboard?.write || !window.ClipboardItem)) {
+      if (action === "copy")
+        showToast("Image copying is unavailable in this browser. Download the PNG instead.");
+      return false;
     }
 
     setBusy(true);
@@ -49,13 +59,15 @@ export function CardExport({
       const image = import("../export/capture.js").then(({ captureCard }) =>
         captureCard(element, action === "backdrop"),
       );
-      if (action === "copy") {
+      if (copying) {
         // Start the clipboard write in the click handler, while Safari allows it.
         await Promise.all([
           navigator.clipboard.write([new ClipboardItem({ "image/png": image })]),
           image,
         ]);
-        showToast("Image copied.");
+        showToast(
+          action === "share" ? "Sticker copied. Paste it into your X draft." : "Image copied.",
+        );
       } else {
         const url = URL.createObjectURL(await image);
         const link = document.createElement("a");
@@ -67,14 +79,34 @@ export function CardExport({
         window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
         showToast("Download started.");
       }
+      return true;
     } catch {
       showToast(
-        action === "copy"
+        copying
           ? "Couldn’t copy the image. Download the PNG instead."
           : "Couldn’t create the PNG. Try again.",
       );
+      return false;
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function shareOnX() {
+    setDraftBlocked(false);
+    const copied = await exportImage("share");
+    setShareHelp(
+      copied
+        ? "Sticker copied. Paste it into your X draft."
+        : "Download the PNG and attach it to your X draft.",
+    );
+    // Let the clipboard write finish while the preview still has focus.
+    const draft = window.open("about:blank", "_blank");
+    if (draft) {
+      draft.opener = null;
+      draft.location.replace(post.href);
+    } else {
+      setDraftBlocked(true);
     }
   }
 
@@ -83,6 +115,15 @@ export function CardExport({
       <div className="card-screen__buttons">
         <button
           className="card-screen__primary"
+          type="button"
+          disabled={busy}
+          aria-describedby="sticker-share-help"
+          onClick={() => void shareOnX()}
+        >
+          Share on X
+        </button>
+        <button
+          className="card-screen__secondary"
           type="button"
           disabled={busy}
           onClick={() => void exportImage("download")}
@@ -99,10 +140,17 @@ export function CardExport({
         </button>
       </div>
       <div className="card-screen__share">
-        <a href={post.href} target="_blank" rel="noreferrer" aria-describedby="sticker-share-help">
-          Share on X
-        </a>
-        <p id="sticker-share-help">Copy or download your sticker, then add it to your draft.</p>
+        <p id="sticker-share-help">{shareHelp}</p>
+        {draftBlocked && (
+          <a
+            href={post.href}
+            target="_blank"
+            rel="noreferrer"
+            aria-describedby="sticker-share-help"
+          >
+            Open X draft
+          </a>
+        )}
       </div>
       <div className="card-screen__links">
         <details className="card-screen__options">
