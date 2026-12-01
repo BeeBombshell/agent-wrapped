@@ -488,6 +488,39 @@ function nightOwlArgs() {
   return ["--approve-agent", "codex", "--logs", `codex=${join(fixtures, "night-owl")}`];
 }
 
+test("opens a personalized X draft and links to the public gallery", async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const referrers = [];
+  await context.route(/^https:\/\/(x\.com|wrapped\.beebombshell\.com)\//, async (route) => {
+    referrers.push(await route.request().headerValue("referer"));
+    await route.fulfill({ body: "" });
+  });
+  await withPreview([...nightOwlArgs(), "--handle", "secretowner"], async (url) => {
+    await page.goto(url);
+    const share = page.getByRole("link", { name: "Share on X" });
+    await expect(share).toBeVisible();
+    const peakHour = await page.locator(".wrapped-card__stat").first().locator("dd").textContent();
+    expect(referrers).toEqual([]);
+    const [draft] = await Promise.all([page.waitForEvent("popup"), share.click()]);
+    const intent = new URL(draft.url());
+    expect(intent.origin + intent.pathname).toBe("https://x.com/intent/tweet");
+    expect(intent.searchParams.get("url")).toBe("https://wrapped.beebombshell.com/");
+    const post = intent.searchParams.get("text");
+    expect(post).toContain("My 2026 #AgentWrapped archetype is Night Owl.");
+    expect(post).toContain(`Peak hour: ${peakHour}`);
+    expect(post).not.toContain("secretowner");
+    await draft.close();
+
+    const [gallery] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByRole("link", { name: "Explore all archetypes" }).click(),
+    ]);
+    expect(gallery.url()).toBe("https://wrapped.beebombshell.com/gallery/");
+    expect(referrers).toEqual([null, null]);
+    await gallery.close();
+  });
+});
+
 test.describe("card screen snapshots", () => {
   test.use({ deviceScaleFactor: 1, reducedMotion: "reduce" });
 

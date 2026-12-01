@@ -3,6 +3,8 @@ import type { CardModel } from "../archetypes/types.js";
 import { ARCHETYPE_DESIGNS } from "../design/archetypes.js";
 import { formatCardAltText, formatExportFilename } from "../export/index.js";
 
+const PUBLIC_SITE = "https://wrapped.beebombshell.com";
+
 export function CardExport({
   model,
   card,
@@ -20,6 +22,18 @@ export function CardExport({
     stat1: model.stats[0],
     stat2: model.stats[1],
   });
+  const highlights = model.stats
+    .filter(({ value }) => value !== "—")
+    .slice(0, 2)
+    .map(({ label, value }) => `${label[0]}${label.slice(1).toLowerCase()}: ${value}`);
+  const post = new URL("https://x.com/intent/tweet");
+  post.searchParams.set(
+    "text",
+    [`My ${model.year} #AgentWrapped archetype is ${name}.`, highlights.join("\n"), "What’s yours?"]
+      .filter(Boolean)
+      .join("\n\n"),
+  );
+  post.searchParams.set("url", `${PUBLIC_SITE}/`);
 
   async function exportImage(action: "download" | "backdrop" | "copy") {
     const element = card.current;
@@ -84,19 +98,30 @@ export function CardExport({
           Copy image
         </button>
       </div>
-      <details className="card-screen__options">
-        <summary>More options</summary>
-        <div className="card-screen__option-panel">
-          <button type="button" disabled={busy} onClick={() => void exportImage("backdrop")}>
-            Download with backdrop
-          </button>
-          <p>
-            <strong>Image alt text</strong>
-            <br />
-            <span>{altText}</span>
-          </p>
-        </div>
-      </details>
+      <div className="card-screen__share">
+        <a href={post.href} target="_blank" rel="noreferrer" aria-describedby="sticker-share-help">
+          Share on X
+        </a>
+        <p id="sticker-share-help">Copy or download your sticker, then add it to your draft.</p>
+      </div>
+      <div className="card-screen__links">
+        <details className="card-screen__options">
+          <summary>More options</summary>
+          <div className="card-screen__option-panel">
+            <button type="button" disabled={busy} onClick={() => void exportImage("backdrop")}>
+              Download with backdrop
+            </button>
+            <p>
+              <strong>Image alt text</strong>
+              <br />
+              <span>{altText}</span>
+            </p>
+          </div>
+        </details>
+        <a href={`${PUBLIC_SITE}/gallery/`} target="_blank" rel="noreferrer">
+          Explore all archetypes
+        </a>
+      </div>
     </div>
   );
 }

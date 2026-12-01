@@ -10,7 +10,7 @@ Agent Wrapped turns your year with coding agents into one of **13 archetype card
 
 ## Core Principles
 
-1. **100% Local-First:** Zero network calls with session data. Everything runs locally on your machine; only the PNG you choose to share ever leaves.
+1. **100% Local-First:** Session history stays on your machine. You choose whether to share your sticker and its stats.
 2. **No User Content on Cards:** Repo names, file paths, branch names, code snippets, and raw prompt text are never placed on a card. Only counts, durations, and fixed allowlisted phrases appear.
 3. **Die-cut Sticker:** Each archetype has a distinct silhouette. The white-backed PNGs in `public/cards/` are design references. The default share PNG has alpha 0 outside the silhouette, including at the corners.
 4. **Affectionate, Never Shaming:** No leaderboards, no rankings, and no cost/token-spend shaming.
@@ -85,6 +85,8 @@ pnpm cli --help
 After `pnpm build`, run `pnpm cli` and open the printed URL to view your card. Add `--handle @yourname` to include a handle. Press Ctrl+C to stop the local preview server. The same source and year flags work for the card and the JSON stats report.
 
 Use **Download PNG** for a transparent 1020 × 1860 sticker, **Copy image** to paste it into another app, or **Download with backdrop** for a solid background. Open **Image alt text** for a description you can paste when sharing. PNGs are named `agent-wrapped-<year>-<archetype>.png`.
+
+**Share on X** opens a draft with your archetype, year, and up to two stats from your card. Paste the copied sticker or upload the downloaded PNG in the composer. **Explore all archetypes** opens the public gallery.
 
 When Agent Wrapped finds local history sources that need permission, it lists the detected sources before opening their logs. Enter source numbers such as `1,3`, or choose `all` or `none`. Agent Wrapped combines the selected sources into one report and remembers the choices under `${XDG_CONFIG_HOME:-~/.config}/agent-wrapped/consent`. Run with `--choose-sources` to review or change your selections.
 
