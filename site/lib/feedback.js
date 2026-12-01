@@ -116,7 +116,11 @@ function thankYou() {
   });
 }
 
-async function notifyDiscord(webhookUrl) {
+function discordText(value) {
+  return value.replace(/[\\`*_~|\[\]()<>#]/g, "\\$&") || "Not provided";
+}
+
+async function notifyDiscord(webhookUrl, submittedAt, answers) {
   if (!webhookUrl) return;
 
   try {
@@ -126,8 +130,30 @@ async function notifyDiscord(webhookUrl) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        content: "New Agent Wrapped tester feedback was saved. Review it in the feedback database.",
         allowed_mentions: { parse: [] },
+        embeds: [
+          {
+            title: "New Agent Wrapped tester feedback",
+            timestamp: submittedAt,
+            fields: [
+              ["Release", answers.release],
+              ["Operating system and browser", answers.environment],
+              ["Node.js version", answers.node],
+              ["Sources tried", answers.sources.join(", ")],
+              ["Run", answers.run],
+              ["Source selection", answers.select],
+              ["Preview", answers.preview],
+              ["Source coverage", answers.coverage],
+              ["Export", answers.export],
+              ["Consent clarity", answers.consent],
+              ["Archetype reaction", answers.archetype],
+              ["Stats plausibility", answers.plausibility],
+              ["Felt intrusive", answers.intrusive],
+              ["Contact handle or email", answers.contact],
+            ].map(([name, value]) => ({ name, value: discordText(value) })),
+          },
+          { title: "Notes", description: discordText(answers.notes) },
+        ],
       }),
       redirect: "error",
       signal: AbortSignal.timeout(2000),
@@ -158,12 +184,12 @@ export async function handleFeedback(request, saveFeedback, webhookUrl) {
       return errorPage(503, "The feedback database has not been configured for this deployment.");
     }
 
-    await saveFeedback(new Date().toISOString(), JSON.stringify(answers));
+    const submittedAt = new Date().toISOString();
+    await saveFeedback(submittedAt, JSON.stringify(answers));
+    await notifyDiscord(webhookUrl, submittedAt, answers);
+    return thankYou();
   } catch (error) {
     if (error instanceof FeedbackError) return errorPage(error.status, error.message);
     return errorPage(503, "Feedback storage is unavailable. Please try again later.");
   }
-
-  await notifyDiscord(webhookUrl);
-  return thankYou();
 }

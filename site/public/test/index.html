@@ -259,8 +259,12 @@
             </p>
             <label
               >Contact handle or email <span>(optional)</span>
-              <input name="contact" type="text" maxlength="160" />
+              <input name="contact" type="text" maxlength="160" aria-describedby="feedback-sharing" />
             </label>
+            <p id="feedback-sharing" class="field-hint">
+              Your answers and any contact details you provide may also be sent to the project
+              maintainers through Discord.
+            </p>
             <button class="button" type="submit">Send feedback</button>
           </form>
         </section>
