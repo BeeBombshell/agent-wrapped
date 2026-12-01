@@ -86,7 +86,7 @@ After `pnpm build`, run `pnpm cli` and open the printed URL to view your card. A
 
 Use **Download PNG** for a transparent 1020 × 1860 sticker, **Copy image** to paste it into another app, or **Download with backdrop** for a solid background. Open **Image alt text** for a description you can paste when sharing. PNGs are named `agent-wrapped-<year>-<archetype>.png`.
 
-**Share on X** opens a draft with your archetype, year, and up to two stats from your card. Paste the copied sticker or upload the downloaded PNG in the composer. **Explore all archetypes** opens the public gallery.
+**Share on X** copies your sticker and opens a draft with your archetype, year, and up to two stats from your card. Paste the sticker into the composer, or use **Download PNG** to attach it as a file. **Explore all archetypes** opens the public gallery.
 
 When Agent Wrapped finds local history sources that need permission, it lists the detected sources before opening their logs. Enter source numbers such as `1,3`, or choose `all` or `none`. Agent Wrapped combines the selected sources into one report and remembers the choices under `${XDG_CONFIG_HOME:-~/.config}/agent-wrapped/consent`. Run with `--choose-sources` to review or change your selections.
 
