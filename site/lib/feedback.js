@@ -1,12 +1,12 @@
 const maxBytes = 32_768;
 const outcomes = ["passed", "failed", "skipped"];
-const sourceOptions = new Set([
-  "codex",
-  "claude",
-  "cursor",
-  "antigravity-cli",
-  "antigravity-ide",
-  "antigravity-standalone-ide",
+const sourceLabels = new Map([
+  ["codex", "Codex CLI"],
+  ["claude", "Claude Code"],
+  ["cursor", "Cursor desktop"],
+  ["antigravity-cli", "Antigravity CLI"],
+  ["antigravity-ide", "Antigravity via T3 Code"],
+  ["antigravity-standalone-ide", "Standalone Antigravity IDE"],
 ]);
 const choiceOptions = {
   run: outcomes,
@@ -87,7 +87,7 @@ function parseAnswers(form) {
   }
 
   const sources = [...new Set(form.getAll("source"))];
-  if (sources.some((source) => !sourceOptions.has(source))) {
+  if (sources.some((source) => !sourceLabels.has(source))) {
     throw new FeedbackError(400, "Please use the source options shown in the tester form.");
   }
   const choices = {};
@@ -120,6 +120,14 @@ function discordText(value) {
   return value.replace(/[\\`*_~|\[\]()<>#]/g, "\\$&") || "Not provided";
 }
 
+function discordSection(name, rows) {
+  const value = rows.map(([label, answer]) => `**${label}** · ${discordText(answer)}`).join("\n");
+  return { name, value };
+}
+
+const checklistStatus = { passed: "🟢 Passed", failed: "🔴 Failed", skipped: "⚪ Skipped" };
+const archetypeLabels = { "felt-right": "Felt right", funny: "Made me laugh", "no-card": "Didn’t reach the card" };
+
 async function notifyDiscord(webhookUrl, submittedAt, answers) {
   if (!webhookUrl) return;
 
@@ -134,25 +142,32 @@ async function notifyDiscord(webhookUrl, submittedAt, answers) {
         embeds: [
           {
             title: "New Agent Wrapped tester feedback",
+            color: 0x4a5de8,
             timestamp: submittedAt,
             fields: [
-              ["Release", answers.release],
-              ["Operating system and browser", answers.environment],
-              ["Node.js version", answers.node],
-              ["Sources tried", answers.sources.join(", ")],
-              ["Run", answers.run],
-              ["Source selection", answers.select],
-              ["Preview", answers.preview],
-              ["Source coverage", answers.coverage],
-              ["Export", answers.export],
-              ["Consent clarity", answers.consent],
-              ["Archetype reaction", answers.archetype],
-              ["Stats plausibility", answers.plausibility],
-              ["Felt intrusive", answers.intrusive],
-              ["Contact handle or email", answers.contact],
-            ].map(([name, value]) => ({ name, value: discordText(value) })),
+              discordSection("Setup", [
+                ["Release", answers.release],
+                ["Operating system and browser", answers.environment],
+                ["Node.js version", answers.node],
+                ["Sources tried", answers.sources.map((source) => sourceLabels.get(source)).join(", ")],
+              ]),
+              discordSection("Checklist", [
+                ["Run the command", checklistStatus[answers.run]],
+                ["Find and select sources", checklistStatus[answers.select]],
+                ["Load the card", checklistStatus[answers.preview]],
+                ["Verify included sources", checklistStatus[answers.coverage]],
+                ["Download and open the PNG", checklistStatus[answers.export]],
+              ]),
+              discordSection("Reactions", [
+                ["Consent clarity", answers.consent],
+                ["Archetype reaction", archetypeLabels[answers.archetype] ?? answers.archetype],
+                ["Stats plausibility", answers.plausibility],
+                ["Felt intrusive", answers.intrusive],
+              ]),
+              { name: "Contact handle or email", value: discordText(answers.contact) },
+            ],
           },
-          { title: "Notes", description: discordText(answers.notes) },
+          { title: "Notes", description: discordText(answers.notes), color: 0xffd9c2 },
         ],
       }),
       redirect: "error",
