@@ -45,17 +45,20 @@ for (const button of document.querySelectorAll("[data-copy]")) {
         fallbackCopy(command);
       }
       button.textContent = "COPIED";
+      button.setAttribute("data-copied", "");
       status.textContent = "Command copied to clipboard.";
       if (button.dataset.copy !== "tester") {
         window.plausible?.("copy_command", { props: { location: button.dataset.copy } });
       }
     } catch {
+      button.removeAttribute("data-copied");
       status.textContent = "Copy unavailable. Select and copy the command manually.";
       button.textContent = "SELECTED";
     }
     clearTimeout(reset);
     reset = setTimeout(() => {
       button.textContent = "COPY";
+      button.removeAttribute("data-copied");
       status.textContent = "";
     }, 2000);
   });
