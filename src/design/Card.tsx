@@ -1,4 +1,4 @@
-import { type CSSProperties, useId, useLayoutEffect, useRef } from "react";
+import { type CSSProperties, type Ref, useId, useLayoutEffect, useRef } from "react";
 import type { CardModel } from "../archetypes/types.js";
 import { ARCHETYPE_DESIGNS, type ArchetypeDesign } from "./archetypes.js";
 import { MASCOT_EXPRESSIONS } from "./expressions.js";
@@ -40,13 +40,13 @@ function CardName({ name, size }: { name: string; size: number }) {
 
   useLayoutEffect(() => {
     const heading = element.current;
-    const text = heading?.firstElementChild;
+    const text = heading?.querySelector("span");
     if (!heading || !text) return;
 
     const fitName = () => {
       heading.style.fontSize = `${size}px`;
-      const available = heading.getBoundingClientRect().width;
-      const required = text.getBoundingClientRect().width;
+      const available = heading.clientWidth;
+      const required = text.offsetWidth;
 
       if (required > available) {
         heading.style.fontSize = `${Math.max(size * 0.85, size * (available / required))}px`;
@@ -74,9 +74,11 @@ function CardName({ name, size }: { name: string; size: number }) {
 export function Card({
   model,
   archetypeConfig = ARCHETYPE_DESIGNS[model.archetype],
+  ref,
 }: {
   model: CardModel;
   archetypeConfig?: ArchetypeDesign;
+  ref?: Ref<HTMLElement>;
 }) {
   const { archetype, handle, ingredients, stats, year } = model;
   const { arc, body, checker, dark, ink, name, nameSize, panel, tagline, wordmarkMargin } =
@@ -107,6 +109,7 @@ export function Card({
 
   return (
     <article
+      ref={ref}
       className="wrapped-card"
       data-card
       data-archetype={archetype}

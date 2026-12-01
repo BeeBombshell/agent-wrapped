@@ -17,7 +17,9 @@ export type PhraseKey = (typeof ALLOWLISTED_PHRASES)[number];
  */
 export interface MetricValues {
   year: number;
+  /** Activity windows split by at least 30 minutes of idle time. */
   sessions: number;
+  /** Elapsed time from the first to last recognized event in each window. */
   hours: number;
   longestSessionMin: number;
   peakHour: number; // 0-23, local time
@@ -42,9 +44,11 @@ export interface MetricValues {
   phrases: Record<PhraseKey, number>;
 }
 
-export type MetricKey = Exclude<keyof MetricValues, "year">;
+export type MetricKey = Exclude<keyof MetricValues, "year"> | "conversations";
 
 export interface Metrics extends MetricValues {
+  /** Distinct source conversations with a dated event in the target year. */
+  conversations: number;
   providers: Provider[];
   coverage: Record<MetricKey, Partial<Record<Provider, number>>>;
   unavailable: MetricKey[];

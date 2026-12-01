@@ -81,6 +81,82 @@ export function tool(name: unknown, command: unknown): Activity {
   return { kind: "tool" };
 }
 
+function classifyCodexCommand(command: string): Activity {
+  const cmd = command.trimStart();
+  if (
+    /^(?:(?:pnpm|npm|yarn|bun)\s+(?:exec\s+|run\s+|x\s+)?|npx\s+)?(?:vitest|playwright\s+test)(?:\s|$)/u.test(
+      cmd,
+    )
+  )
+    return { kind: "test" };
+  return tool("exec_command", cmd);
+}
+
+// Commands remain local to the adapter. Classify argv directly when the log provides it.
+function codexCommand(command: unknown): Activity {
+  if (Array.isArray(command) && command.every((arg) => typeof arg === "string")) {
+    const executable = command[0]?.split("/").at(-1) ?? "";
+    if (/^(?:bash|zsh|sh)$/u.test(executable) && /^-[il]*c[il]*$/u.test(command[1] ?? "")) {
+      command = command[2];
+    } else {
+      return classifyCodexCommand([executable, ...command.slice(1)].join(" "));
+    }
+  }
+  if (typeof command !== "string") return { kind: "tool" };
+  const shell = command.match(
+    /^\s*(?:[\w./-]*\/)?(?:bash|zsh|sh)\s+-[il]*c[il]*\s+(["'])([\s\S]*)\1\s*$/u,
+  );
+  const script = shell?.[2] ?? command;
+
+  // Ignore operators inside quotes and stop before a here-document's data.
+  const tokens =
+    script.match(/"(?:\\.|[^"\\])*"|'[^']*'|\\.|&&|\|\||<<|[;|\n]|[^"'\\;&|<\n]+/gu) ?? [];
+  let segment = "";
+  let first: Activity | undefined;
+  for (const token of [...tokens, ";"]) {
+    if (!/^(?:&&|\|\||<<|[;|\n])$/u.test(token)) {
+      segment += token;
+      continue;
+    }
+    const activity = classifyCodexCommand(segment);
+    if (activity.kind === "test") return activity;
+    if (activity.kind !== "tool") first ??= activity;
+    if (token === "<<") break;
+    segment = "";
+  }
+  return first ?? { kind: "tool" };
+}
+
+function completedFileChange(value: unknown): Activity {
+  const changes = asObject(value);
+  if (!changes || !Object.keys(changes).length) return { kind: "edit" };
+  let linesAdded = 0;
+  let linesRemoved = 0;
+  for (const value of Object.values(changes)) {
+    const change = asObject(value);
+    if (change?.type === "update" && typeof change.unified_diff === "string") {
+      let inHunk = false;
+      for (const line of change.unified_diff.split(/\r?\n/u)) {
+        if (line.startsWith("@@ ")) inHunk = true;
+        else if (inHunk && line.startsWith("+")) linesAdded += 1;
+        else if (inHunk && line.startsWith("-")) linesRemoved += 1;
+      }
+    } else if (
+      (change?.type === "add" || change?.type === "delete") &&
+      typeof change.content === "string"
+    ) {
+      const lines = change.content
+        ? change.content.replace(/\r?\n$/u, "").split(/\r?\n/u).length
+        : 0;
+      if (change.type === "add") linesAdded += lines;
+      else linesRemoved += lines;
+    } else {
+      return { kind: "edit" };
+    }
+  }
+  return { kind: "edit", meta: { files: Object.keys(changes).length, linesAdded, linesRemoved } };
+}
+
 function patchActivity(input: string): Activity {
   const edit: Activity = { kind: "edit" };
   const rows = input.trimEnd().split(/\r?\n/u);
@@ -99,17 +175,42 @@ function patchActivity(input: string): Activity {
   return files > 0 ? { ...edit, meta: { files, linesAdded, linesRemoved } } : edit;
 }
 
-export function activitiesFromCodex(record: LogObject, planMode: boolean | undefined): Activity[] {
+export function activitiesFromCodex(
+  record: LogObject,
+  planMode: boolean | undefined,
+  legacy = false,
+): Activity[] {
   const payload = asObject(record.payload);
   if (!payload) return [];
   if (record.type === "event_msg" && payload.type === "task_complete")
     return [{ kind: "activity" }];
+  if (!legacy && record.type === "event_msg" && payload.type === "item_completed") {
+    const item = asObject(payload.item);
+    if (item?.type === "UserMessage") {
+      const parts = contentBlocks(item.content).flatMap(({ type, text }) =>
+        type === "text" && typeof text === "string" ? [text] : [],
+      );
+      return [prompt(parts, planMode) ?? { kind: "activity" }];
+    }
+    if (
+      item?.type === "CommandExecution" &&
+      (item.status === "completed" || item.status === "failed")
+    ) {
+      return [codexCommand(item.command)];
+    }
+    if (item?.type === "FileChange") {
+      if (item.status === "completed") return [completedFileChange(item.changes)];
+      if (item.status === "failed") return [{ kind: "tool" }];
+    }
+  }
   if (record.type !== "response_item") return [];
 
   if (payload.type === "message" && payload.role === "user") {
     const metadata = asObject(record.metadata);
     // Filter injected context wrappers and records explicitly marked as system-authored.
-    if (metadata?.client_authored === false) return [];
+    const retained = asObject(metadata?.retained_source);
+    if (metadata?.client_authored === false && (legacy || typeof retained?.id !== "string"))
+      return [];
     const parts = contentBlocks(payload.content).flatMap(({ type, text }) => {
       if (
         type !== "input_text" ||
@@ -143,6 +244,16 @@ export function activitiesFromCodex(record: LogObject, planMode: boolean | undef
         // A partial tool call still counts as generic tool activity.
       }
     }
+    if (!legacy && args?.cmd !== undefined) return [codexCommand(args.cmd)];
+    if (
+      !legacy &&
+      (payload.name === "exec" || payload.name === "functions.exec") &&
+      typeof payload.input === "string" &&
+      /^\s*(?:cd|git|pnpm|npm|yarn|bun|npx|vitest|playwright|pytest|cargo|go|bash|zsh|sh|cat|head|tail|rg|grep|find)\s/u.test(
+        payload.input,
+      )
+    )
+      return [codexCommand(payload.input)];
     return [tool(payload.name, args?.cmd)];
   }
   return [];

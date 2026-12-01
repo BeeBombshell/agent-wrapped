@@ -325,3 +325,89 @@ Shared helpers: stroke `#111` width 3, round caps and joins; blush = two white c
 | **Holo** | Rare trait unlocked (for example a 60+ day streak) | Same card, iridescent checker border and a subtle foil sheen. Never a rank. |
 
 **v2 shapes:** stamp / scalloped edges via `clip-path`. Needs an `insetPolygon(points, 16)` helper so the inner panel follows the same outline. Do not ship without visual regression screenshots.
+
+---
+
+## 13. Card screen (the page around the card)
+
+The screen that shows the card, with Download and Copy. Minimal: typography, one accent color, a grid. Mockups: boards **Card screen · Desktop / Mobile** (light) and **(dark)**, plus **Accent per archetype**, in the Design canvas.
+
+### 13.1 Layout
+
+- **Desktop (1280 × 800):** split layout. Left column (x 96): eyebrow, headline, one line of copy, actions. Right: the card (340 × 620), tilted -3deg, floating. Top bar: logo mark + `AGENT WRAPPED` left, year right (padding 32px 48px). Footer-left: privacy note.
+- **Mobile (390 × 844):** stacked. Card scaled to .8, then headline (30px), then two full-width buttons, privacy note at the bottom.
+- **Eyebrow:** `YOUR 2026 ARCHETYPE`, mono 12px / 800, letter-spacing 3px, accent color.
+- **Headline:** Bowlby One 72px / .98 (desktop), `You're a` + accent-colored `<Archetype>.` Use the typographic apostrophe.
+- **Copy:** mono 15px / 1.65, max 420px, one or two sentences built from two or three real stats. No shaming.
+- **Actions:** primary pill `Download PNG` (filled), secondary pill `Copy image` (2px outline), a quiet text link `More options` that opens the backdrop download and alt text. Status ("Download started", "Copied") appears as a short toast, not inline text.
+- **Privacy note:** `Made on your device. Nothing was uploaded.` mono 11px at 70% opacity with a small green dot.
+- **Logo mark:** 16px rounded square with a mini checker (accent + its tint).
+
+### 13.2 Background
+
+- Page color: light `#f3f0e8`, dark `#000000` (true black, not navy).
+- **Grid:** 32px lines at 7% opacity (`rgba(21,26,82,.07)` on light, `rgba(255,255,255,.07)` on dark), masked with a radial gradient centered on the card so it fades toward the edges.
+- **Glow behind the card:** radial gradient centered on the card. Light theme: the archetype panel color at about 80% opacity. Dark theme: the archetype mascot color at 25% opacity. Card drop-shadow (`drop-shadow(0 24px 28px ...)`, tinted with the archetype color) exists **on screen only**, never in the exported PNG.
+
+### 13.3 Themes
+
+Follow the system setting by default (`prefers-color-scheme`), with a manual toggle remembered locally.
+
+| Token | Light | Dark |
+|---|---|---|
+| Page | `#f3f0e8` | `#000000` |
+| Text | `#151a52` | `#f5f3ef` |
+| Primary button | fill = text color, label = page color | fill `#f5f3ef`, label `#000000` |
+| Secondary button | 2px outline in text color | 2px outline in text color |
+| Accent | per archetype, light column below | per archetype, dark column below |
+
+The card itself is **identical in both themes** (it is a sticker). Only the page changes.
+
+### 13.4 Accent per archetype
+
+The accent (eyebrow, headline word, logo mark tint, links) changes with the archetype. Light-theme accents are darkened versions of the mascot color so large text stays readable on `#f3f0e8`; dark-theme accents are lightened for black. Re-check contrast (3:1 for the large headline word, 4.5:1 for small text) before shipping.
+
+| Archetype | Accent (light page) | Accent (dark page) | Glow source |
+|---|---|---|---|
+| Night Owl | `#6a3fd9` | `#a88bff` | panel `#dccffb` (light), mascot color at 25% (dark) |
+| Speedrunner | `#d9560a` | `#ff9a4d` | panel `#ffe45c` (light), mascot color at 25% (dark) |
+| Skeptic | `#1a7f58` | `#4fd8a0` | panel `#a9d8ff` (light), mascot color at 25% (dark) |
+| Architect | `#e0457f` | `#ff8fbb` | panel `#f4f0e8` (light), mascot color at 25% (dark) |
+| Surgeon | `#12877b` | `#4fe0d0` | panel `#d9f7f3` (light), mascot color at 25% (dark) |
+| Delegator | `#4a5de8` | `#9aa9ff` | panel `#ffd9c2` (light), mascot color at 25% (dark) |
+| Streaker | `#e03a1c` | `#ff7a5c` | panel `#fff4e0` (light), mascot color at 25% (dark) |
+| Diplomat | `#1d8fd8` | `#7cc8ff` | panel `#fff0d6` (light), mascot color at 25% (dark) |
+| Detective | `#8a5a3c` | `#d09a6e` | panel `#f1e0c5` (light), mascot color at 25% (dark) |
+| Refactorer | `#5f8a00` | `#c9ee5a` | panel `#17301f` (light), mascot color at 25% (dark) |
+| Vibe Coder | `#c42d8a` | `#ff9ccf` | panel `#efe3ff` (light), mascot color at 25% (dark) |
+| Yak Shaver | `#b07f00` | `#ffc633` | panel `#ece8ff` (light), mascot color at 25% (dark) |
+| Hatchling | `#a87d00` | `#ffd84d` | panel `#fff7e8` (light), mascot color at 25% (dark) |
+
+### 13.5 Reveal animation (plays on first view)
+
+Sequence, in seconds from page load (mockup loops every 12s; the product plays it **once**, about 4.5s total):
+
+| Time | Element | Motion |
+|---|---|---|
+| 0.3 | Card shell (checker border) | scale .55 to 1, rotate -14deg to 0, spring ease |
+| 0.9 | Panel | clip-path wipes up from the bottom |
+| 1.5 | Mascot | scale .3 to 1, rotate -20deg to 0, small overshoot |
+| 1.9 | Tagline | drops in from above (-10px) |
+| 2.2 | Meta row + archetype name | rises 10px |
+| 2.5 / 2.65 / 2.8 / 2.95 | Four stat rows | rise 10px, staggered .15s |
+| 3.2 | Ingredients; page eyebrow | rise 10px |
+| 3.5 | Wordmark | stamp: scale 1.8 to 1, rotate -8deg |
+| 3.4 / 3.7 / 4.0 | Headline, copy, actions | rise 14px |
+
+- Easing: `cubic-bezier(.2,.9,.3,1.15)` for pops; `cubic-bezier(.6,0,.2,1)` for the wipe.
+- After the reveal the card floats (6s loop, 8px travel, rotate between -3deg and -2deg).
+- **Skippable:** click or tap anywhere jumps to the final state. Actions are usable at any time, even mid-reveal.
+- **Replay:** a small replay icon button near the card.
+- **Reduced motion:** with `prefers-reduced-motion: reduce`, show the final state with no animation and no float.
+- Animate only `opacity`, `transform` and `clip-path` (no layout properties).
+
+### 13.6 States
+
+- **Loading:** show the grid and an empty card outline (checker only) while metrics compute.
+- **Partial coverage:** a small, quiet line under the copy, for example `Based on Codex, Claude, Cursor.`; never claim complete coverage when a detected surface was excluded (see PLAN.md Phase 1B/1C).
+- **Error / no data:** the Hatchling card with the standard screen.

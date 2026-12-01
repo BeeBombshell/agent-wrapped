@@ -1,4 +1,4 @@
-import type { CaptureGap, NormalizedEvent, Provider } from "../ingest/types.js";
+import type { CaptureGap, IngestReport, NormalizedEvent, Provider } from "../ingest/types.js";
 import { ALLOWLISTED_PHRASES, type MetricKey, type Metrics, type MetricValues } from "./types.js";
 
 export { ALLOWLISTED_PHRASES, type MetricKey, type Metrics, type PhraseKey } from "./types.js";
@@ -16,6 +16,7 @@ type Signal =
 
 const SIGNALS = {
   sessions: "timing",
+  conversations: "timing",
   hours: "timing",
   longestSessionMin: "timing",
   peakHour: "timing",
@@ -46,6 +47,7 @@ export function createEmptyMetrics(year = new Date().getFullYear()): Metrics {
   return {
     year,
     sessions: 0,
+    conversations: 0,
     hours: 0,
     longestSessionMin: 0,
     peakHour: 0,
@@ -230,12 +232,16 @@ function createMetricsAccumulator(year: number, legacy = false) {
     const hour = local.getHours();
     if (legacy || !event.captureGaps?.includes("timing")) hours[hour] = (hours[hour] ?? 0) + 1;
 
-    const key = `${event.provider}:${event.sessionId}`;
+    const provider =
+      event.provider === "antigravity"
+        ? (`antigravity-${event.surface ?? "cli"}` as const)
+        : event.provider;
+    const key = `${provider}:${event.sessionId}`;
     let session = sessions.get(key);
     if (!session || event.ts - session.last >= IDLE_LIMIT) {
       if (session) closeSession(session);
       session = {
-        provider: event.provider,
+        provider,
         first: event.ts,
         last: event.ts,
         firstPromptSeen: false,
@@ -313,7 +319,8 @@ function createMetricsAccumulator(year: number, legacy = false) {
     }
   }
 
-  function finish(): Metrics {
+  function finish(report?: IngestReport): Metrics {
+    metrics.conversations = sessions.size;
     for (const session of sessions.values()) closeSession(session);
 
     let streak = 0;
@@ -329,13 +336,31 @@ function createMetricsAccumulator(year: number, legacy = false) {
     metrics.providers = [...providerCounts.keys()].sort();
     const observed = (signal: Signal) =>
       [...providerCounts.values()].reduce((total, counts) => total + counts[signal], 0);
-    for (const [provider, counts] of providerCounts) {
-      for (const key of METRIC_KEYS)
-        metrics.coverage[key][provider] = counts[SIGNALS[key]] / counts.activity;
-    }
-    metrics.unavailable = METRIC_KEYS.filter(
-      (key) => !metrics.sessions || observed(SIGNALS[key]) / metrics.sessions < COVERAGE_THRESHOLD,
-    );
+    const assessedProviders = new Set([
+      ...metrics.providers,
+      ...(Object.keys(report?.missing ?? {}) as Provider[]),
+    ]);
+    const missingFor = (provider: Provider, signal: Signal) => {
+      const missing = report?.missing?.[provider];
+      if (signal === "pending") return 0;
+      if (signal === "prompts" || signal === "tools" || signal === "timing") {
+        return missing?.[signal] ?? 0;
+      }
+      if (signal === "plan") return Math.max(missing?.prompts ?? 0, missing?.tools ?? 0);
+      if (signal === "codexTools" || signal === "diff") return missing?.tools ?? 0;
+      return Math.max(missing?.timing ?? 0, missing?.prompts ?? 0, missing?.tools ?? 0);
+    };
+    metrics.unavailable = METRIC_KEYS.filter((key) => {
+      const signal = SIGNALS[key];
+      let denominator = 0;
+      for (const provider of assessedProviders) {
+        const counts = providerCounts.get(provider);
+        const total = (counts?.activity ?? 0) + missingFor(provider, signal);
+        denominator += total;
+        if (total) metrics.coverage[key][provider] = (counts?.[signal] ?? 0) / total;
+      }
+      return !denominator || observed(signal) / denominator < COVERAGE_THRESHOLD;
+    });
     metrics.activeDays = days.size;
     metrics.hours = (legacy ? metrics.hours : intervalDuration(intervals)) / (60 * MINUTE);
     metrics.longestSessionMin /= MINUTE;
@@ -357,19 +382,20 @@ function createMetricsAccumulator(year: number, legacy = false) {
 export function computeMetrics(
   events: readonly NormalizedEvent[],
   year = new Date().getFullYear(),
+  report?: IngestReport,
 ): Metrics {
   const accumulator = createMetricsAccumulator(year);
   for (const event of [...events].sort((a, b) => a.ts - b.ts)) accumulator.add(event);
-  return accumulator.finish();
+  return accumulator.finish(report);
 }
 
 export async function computeStreamingMetrics(
-  events: AsyncIterable<NormalizedEvent>,
+  events: AsyncIterable<NormalizedEvent> & { readonly report?: IngestReport },
   year = new Date().getFullYear(),
 ): Promise<Metrics> {
   const accumulator = createMetricsAccumulator(year);
   for await (const event of events) accumulator.add(event);
-  return accumulator.finish();
+  return accumulator.finish(events.report);
 }
 
 export async function computeLegacyMetrics(
@@ -378,6 +404,6 @@ export async function computeLegacyMetrics(
 ): Promise<MetricValues> {
   const accumulator = createMetricsAccumulator(year, true);
   for await (const event of events) accumulator.add(event);
-  const { providers, coverage, unavailable, ...legacy } = accumulator.finish();
+  const { providers, coverage, unavailable, conversations, ...legacy } = accumulator.finish();
   return legacy;
 }

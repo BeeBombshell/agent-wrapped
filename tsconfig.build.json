@@ -13,6 +13,6 @@
     "src/ingest/**/*.ts",
     "src/metrics/**/*.ts",
     "src/archetypes/**/*.ts",
-    "src/export/**/*.ts"
+    "src/export/index.ts"
   ]
 }

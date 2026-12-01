@@ -7,7 +7,7 @@
 
 A local-first command that reads a person's coding-agent history, assigns them one **archetype** (a mascot character), and produces **one shareable die-cut card** (PNG, transparent outside the shape) for posting on X and elsewhere.
 
-**Non-goals (v1):** leaderboards, team or manager views, any upload of session data, a story-style multi-card flow (that is Phase 6, optional).
+**Non-goals (v1):** leaderboards, team or manager views, any upload of session data, a story-style multi-card flow (that is Phase 6B, optional).
 
 ## 1. Principles for the agent doing the work
 
@@ -95,7 +95,7 @@ type CardModel = {
 
 Time estimates are for one focused agent plus review; adjust as needed.
 
-**Suggested order:** 0, 1, 1B, then 2 and 3 (they can run in parallel), 4, 5, then **1C (IDE surfaces)**, then 7. Phase 6 stays optional.
+**Suggested order:** 0, 1, 1B, then 2 and 3 (they can run in parallel), 4, 5, then 6 (card screen and reveal) and **1C (IDE surfaces)** in either order, then 7. The story viewer (6B) stays optional.
 
 ### Phase 0: Discovery and scaffolding (0.5 to 1 day)
 
@@ -164,7 +164,8 @@ One combined report across all of a person's agents, with `--agent <name>` (repe
 - **Antigravity IDE, step 1: Export Chat.** Check whether the IDE's Export Chat output includes agent activity (tool calls and edits) and trustworthy timestamps. If yes, build an export-import adapter first (more stable than reading databases).
 - **Antigravity IDE, step 2: local databases.** If Export Chat is not enough, run controlled sessions across at least 2 IDE versions and compare conversation identity, timestamps, activity counts and edit counts with the hand-checked results.
 - **Cursor surfaces.** Confirm which Cursor surfaces the current adapter covers (desktop chat and agent versus any CLI) and add any that pass.
-- **Wire in.** New adapters set `surface: 'ide'`, update the coverage tracking and remove the "detected, not included yet" notice only for surfaces that pass.
+- **Offer the experimental standalone import in source selection.** A plain CLI run or `--agent antigravity` finds the standard directory and offers it separately from Antigravity CLI and T3 Code. Inclusion requires a choice for that source or an explicit approval in the run. Explicit `--logs` runs stay scoped to the supplied paths.
+- **Verify first-run behavior before release.** Test discovery, saved choices, denial, and a changed schema with an isolated home. Confirm that an unreadable or unsupported standalone database produces a diagnostic while other Antigravity history still contributes. Verify additional platform paths before advertising discovery on those platforms.
 - Record version-by-version notes in `NOTES.md`.
 
 **Ship-or-wait rule**
@@ -229,10 +230,30 @@ One combined report across all of a person's agents, with `--agent <name>` (repe
 - Export works in Chromium, Firefox and Safari; PNGs open correctly with transparency; file size under 600 KB.
 - Playwright test decodes the PNG and asserts alpha at the corners and a sample of outside pixels equals 0, and that the grid appears only inside the panel.
 
-### Phase 6 (optional): Reveal and story viewer (2 to 3 days)
+### Phase 6: Card screen and reveal animation (2 to 3 days)
 
-- A short reveal animation: checker border draws in, mascot pops, stats count up (respect `prefers-reduced-motion`).
-- Optional story mode: 5 to 8 swipeable screens (hours, rhythm, funny moments) ending on the share card. Only start after Phases 0 to 5 are shipped and validated.
+Reference: **DESIGN.md section 13** and the canvas boards *Card screen (light and dark)* and *Accent per archetype*.
+
+**Tasks**
+- **Card screen UI.** Replace the plain page with the minimal layout: eyebrow, headline, one line of copy, actions, privacy note, grid background and glow (DESIGN.md 13.1 and 13.2). Responsive: desktop split layout and mobile stack.
+- **Themes.** Light and true-black dark, following the system setting with a remembered manual toggle (13.3). The card stays identical in both.
+- **Accent system.** Implement the per-archetype accent tokens (light and dark columns in 13.4) and the glow rule. The accent applies to the eyebrow, the headline word, the logo mark and links. Add a contrast test for every archetype in both themes.
+- **Copy line.** Generate the one-line summary from two or three real stats per archetype using fixed templates (no user text). Keep it affectionate, never ranking.
+- **Actions.** Primary `Download PNG`, secondary `Copy image`, `More options` (backdrop download, alt text). Replace inline status text with a toast.
+- **Reveal animation.** Implement the sequence in DESIGN.md 13.5 with CSS (`opacity`, `transform`, `clip-path` only). Play once on first view, skippable by click or tap, replay button, actions usable at any time, and `prefers-reduced-motion` shows the final state.
+- **Export unaffected.** The PNG must not include the grid, glow, shadow, tilt or float; only the card.
+- Partial-coverage line under the copy (13.6).
+
+**Done when**
+- All 13 archetypes render the screen in light and dark with the right accent; contrast checks pass (3:1 for the headline word, 4.5:1 for small text).
+- Reveal runs at 60fps on a mid-range laptop and phone, with no layout shift, and can be skipped.
+- With reduced motion on, nothing animates.
+- The exported PNG is byte-identical regardless of theme, tilt or reveal state, and alpha at the corners is still 0.
+- Playwright screenshots (light and dark, desktop and mobile) are added to the visual regression suite.
+
+### Phase 6B (optional): Story viewer (2 to 3 days)
+
+- Optional story mode: 5 to 8 swipeable screens (hours, rhythm, funny moments) ending on the card screen. Start only after Phases 0 to 6 are shipped and validated.
 
 ### Phase 7: Privacy, QA and launch (1 to 2 days)
 
@@ -268,3 +289,34 @@ Tagline idea: *Your year with your coding agent, wrapped.*
 4. Handle on the card: ask the user at export time, or leave it blank by default?
 5. Rarity or "holo" variants in v1, or after launch?
 6. Should the card show how many agents were included (for example a small "ACROSS 3 AGENTS" line), and should multi-agent users get their own archetype (for example a "Juggler")?
+
+## 8. npm release plan
+
+The release candidate starts from `main` at `3f62d68`, which already includes the four-adapter canaries, DOM and preview-response scans, PNG metadata stripping, and the Playwright external-request assertion. The current npm dry run includes the compiled CLI and preview, along with source, tests, and fixtures. `package.json` still marks the package private. Start naming and tester recruitment while preparing the candidate, then run the gates below against the version that will ship.
+
+### 1. Clear the name and choose the supported surfaces
+
+- Check `Agent Wrapped` and the `WRAPPED` card wordmark for trademark and brand-confusion risk in the intended launch markets, including Spotify's use. Record the decision and check npm name, domain, and social-handle availability. If the name needs to change, update the package, bin, card wordmark, export filename, and docs before generating release screenshots. Consider the local consent and theme paths when renaming.
+- Use the currently documented scope as the default candidate: Codex CLI, Claude Code, Cursor desktop where verified, and opt-in Antigravity CLI. Confirm the supported platform and metric claims in the README against the adapter tests and `docs/NOTES.md`. Keep the coverage fallback for any metric that is still unverified.
+- Include the in-progress Antigravity IDE adapter only if Phase 1C passes. Reconcile the ADR with the full gate: two app versions, at least 90% trustworthy timestamps, counts within 5% of hand-checked sessions, and a diagnostic when the schema changes. Verify consent and explicit-source isolation with a temporary home, add mixed CLI/IDE dedupe and coverage tests, and add IDE privacy canaries. If evidence remains incomplete, ship from the verified scope and keep the detected-but-excluded notice.
+
+### 2. Build and smoke-test the npm tarball
+
+- Confirm the first published version and license. Allowlist the compiled CLI, its runtime imports and the built preview assets, including fonts. Include the applicable license and bundled-font notices. Check the CLI shebang and npm bin entry. Remove `private: true` once the package is ready to publish. Start packaging from a clean build so old output cannot land in the tarball.
+- Run `npm pack --dry-run --json`, inspect the file list for the expected runtime assets and unwanted source, tests, fixtures, or local data, then create the candidate tarball with `npm pack`. Install it in a clean temp project outside the repo. On the declared minimum Node version and a supported current version, run `--help`, `stats --json`, and the default preview using synthetic history. Confirm the installed CLI loads its own JS, CSS, and fonts, downloads a PNG, and stops cleanly. Test the documented platforms, including SQLite-backed paths wherever support is claimed.
+
+### 3. Close privacy and visual QA
+
+- Run the existing privacy check against the installed candidate. Confirm the four approved sources contribute, then scan JSON stats, diagnostics, preview HTML and data, and exported PNGs for the planted strings. Confirm transparent and backdrop downloads and clipboard images decode with the expected PNG chunk allowlist. Require zero off-origin browser requests and WebSockets during preview and export, with the CLI's own loopback origin serving the local UI. Exercise the CLI with external egress blocked so a browser-only assertion also has a CLI-side check.
+- Run lint, typecheck, unit tests and Playwright in CI. Reproduce the reported 2.11–2.81% Linux arm64 artboard diff with the pinned browser and compare the diff images to the baseline. Fix rendering defects. If the difference is confirmed as platform rasterization, review and pin a Linux arm64 baseline while keeping the existing checks for other platforms. Run the gallery and export checks for all 13 archetypes and the light/dark desktop/mobile preview checks. Spot-check native Safari and a synthetic PNG after X processing before claiming those behaviors in the docs.
+
+### 4. Dogfood the candidate and finish the README
+
+- Recruit at least 10 people to install from the tarball and run it on their own local history. Cover each advertised source and a mix of agents and operating systems. Ask whether the card felt right or funny, whether it felt intrusive, and whether numbers seemed accurate. Collect ratings and sanitized feedback. Require at least 8 of the first 10 to say the result felt right or was funny, fix release-blocking findings, and rerun affected checks after any scoring or copy changes.
+- Proposed handle decision for the first release: leave it blank by default and keep `--handle` as the explicit opt-in. Confirm during dogfooding and record the decision. Defer story mode, rarity variants, and a multi-agent archetype until after the first release.
+- Put the npm install and first-run commands ahead of contributor setup. Document consent, supported surfaces and platform limits, local network behavior, the handle flag, and how to export. Add preview and card screenshots generated from synthetic data using the final wordmark. Verify the screenshots render on npm if they are hosted outside the tarball.
+
+### 5. Hand off the verified release
+
+- From the final release commit, rerun CI and the clean-install smoke test on the exact tarball intended for publication. Record the commit, package version, tarball checksum, name decision, supported surfaces, platform results, and dogfood tally. Confirm publish access and the registry and dist-tag for the chosen package name.
+- Hand the verified tarball and publish command to the maintainer. After publication, install the exact version from npm in a clean directory and repeat `--help`, `stats --json`, and preview/export smoke checks.

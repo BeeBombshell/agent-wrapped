@@ -1,10 +1,14 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { crc32 } from "node:zlib";
 import { expect, test } from "@playwright/test";
+import pixelmatch from "pixelmatch";
+import { PNG } from "pngjs";
+import { writePrivacyFixtures } from "../../fixtures/privacy.ts";
 
 const archetypes = [
   "night-owl",
@@ -32,10 +36,20 @@ test.afterAll(async () => {
   if (fixtures) await rm(fixtures, { force: true, recursive: true });
 });
 
-async function withPreview(args, inspect) {
-  const child = spawn(process.execPath, ["dist/cli/index.js", "--year", "2026", ...args], {
-    env: { ...process.env, TZ: "UTC", XDG_CONFIG_HOME: join(fixtures, "config") },
-    stdio: ["ignore", "pipe", "pipe"],
+async function withPreview(args, inspect, options = {}) {
+  const {
+    config = "config",
+    home,
+    nodeArgs = ["dist/cli/index.js", "--year", "2026", ...args],
+  } = options;
+  const child = spawn(process.execPath, nodeArgs, {
+    env: {
+      ...process.env,
+      TZ: "UTC",
+      XDG_CONFIG_HOME: join(fixtures, config),
+      ...(home && { HOME: home }),
+    },
+    stdio: ["pipe", "pipe", "pipe"],
   });
   const exited = once(child, "close");
   let stderr = "";
@@ -49,7 +63,7 @@ async function withPreview(args, inspect) {
         /^Open your local card at (http:\/\/127\.0\.0\.1:\d+\/preview\/\w+)$/,
       )?.[1];
       if (url) {
-        await inspect(url);
+        await inspect(url, child.stdin);
         return;
       }
     }
@@ -61,7 +75,10 @@ async function withPreview(args, inspect) {
   }
 }
 
-test("the built CLI renders each fixture with four readable stats", async ({ page }, testInfo) => {
+test("the built CLI renders each fixture with four readable stats and accessible accents", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   for (const archetype of archetypes) {
     const requests = [];
     const record = (request) => requests.push(request.url());
@@ -90,12 +107,50 @@ test("the built CLI renders each fixture with four readable stats", async ({ pag
         expect(source).not.toContain("synthetic-canary-prompt");
         expect(source).not.toContain(fixtures);
         expect(source).not.toContain('"scores"');
+        const renderedCard = await card.evaluate((element) => element.outerHTML);
+        expect(renderedCard).not.toContain("synthetic-canary-prompt");
+        expect(renderedCard).not.toContain(fixtures);
         expect(requests.every((request) => new URL(request).origin === new URL(url).origin)).toBe(
           true,
         );
-        if (archetype === "night-owl") {
-          await page.screenshot({ path: testInfo.outputPath("preview-desktop.png") });
+        await expect(page.getByText("Based on Codex.")).toBeVisible();
+        await expect(page.locator(".card-screen__copy")).toHaveText(/\d/);
+        for (const colorScheme of ["light", "dark"]) {
+          await page.emulateMedia({ colorScheme });
+          const colors = await page.locator(".card-screen").evaluate((screen) => {
+            const context = document.createElement("canvas").getContext("2d");
+            const color = (selector) => {
+              context.fillStyle = getComputedStyle(screen.querySelector(selector)).color;
+              return context.fillStyle;
+            };
+            context.fillStyle = getComputedStyle(screen).backgroundColor;
+            return [
+              context.fillStyle,
+              color("h1 span"),
+              color(".card-screen__eyebrow"),
+              color("summary"),
+            ];
+          });
+          expect(colors[0]).toBe(colorScheme === "light" ? "#f3f0e8" : "#000000");
+          expect(
+            contrast(colors[0], colors[1]),
+            `${archetype} ${colorScheme} headline`,
+          ).toBeGreaterThanOrEqual(3);
+          for (const accent of colors.slice(2)) {
+            expect(
+              contrast(colors[0], accent),
+              `${archetype} ${colorScheme} small text`,
+            ).toBeGreaterThanOrEqual(4.5);
+          }
         }
+        for (const width of [801, 390, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          const titleFits = await page
+            .locator("h1")
+            .evaluate((title) => title.scrollWidth <= title.clientWidth);
+          expect(titleFits, `${archetype} title at ${width}px`).toBe(true);
+        }
+        await page.setViewportSize({ width: 1440, height: 1000 });
       },
     );
     page.off("request", record);
@@ -106,6 +161,7 @@ test("the preview handles missing consent, narrow screens, and literal handle te
   page,
   request,
 }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 320, height: 740 });
   await withPreview(
     [
@@ -114,18 +170,501 @@ test("the preview handles missing consent, narrow screens, and literal handle te
       "--logs",
       `codex=${join(fixtures, "night-owl")}`,
       "--handle",
-      "@</script>$&abcdefghiEXTRA",
+      "@</script>$&abc\u0001efghiEXTRA",
     ],
     async (url) => {
       const response = await page.goto(url);
       await expect(page.getByText("No approved history found for 2026.")).toBeVisible();
+      await expect(page.getByText("Excluded sources: Codex.")).toBeVisible();
       await expect(page.locator('[data-archetype="hatchling"]')).toBeVisible();
-      await expect(page.locator(".wrapped-card__handle")).toHaveText("@</script>$&abcdefghi");
+      await expect(page.locator(".wrapped-card__handle")).toHaveText("@</script>$&abc\u0001efghi");
       await expect(page.locator("dl > div")).toHaveCount(4);
-      expect(await response.text()).toContain("\\u003c/script>$&abcdefghi");
+      expect(await response.text()).toContain("\\u003c/script>$&abc\\u0001efghi");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       expect((await request.get(new URL("/", url).href)).status()).toBe(404);
-      await page.screenshot({ path: testInfo.outputPath("preview-narrow.png") });
+      await page.screenshot({ path: testInfo.outputPath("preview-narrow.png"), fullPage: true });
+      await downloadCard(page, "Download PNG", "agent-wrapped-2026-hatchling.png");
     },
+  );
+});
+
+async function downloadBytes(page, button, filename) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: button, exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe(filename);
+  const bytes = await readFile(await download.path());
+  expect(bytes.byteLength).toBeLessThan(600 * 1024);
+  expectImageChunksOnly(bytes);
+  return bytes;
+}
+
+function expectImageChunksOnly(bytes) {
+  expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  const chunks = [];
+  let offset = 8;
+  while (offset + 12 <= bytes.length) {
+    const end = offset + 12 + bytes.readUInt32BE(offset);
+    const type = bytes.toString("ascii", offset + 4, offset + 8);
+    expect(end).toBeLessThanOrEqual(bytes.length);
+    expect(["IHDR", "PLTE", "tRNS", "IDAT", "IEND"]).toContain(type);
+    chunks.push(type);
+    offset = end;
+    if (type === "IEND") break;
+  }
+  expect(offset).toBe(bytes.length);
+  expect(chunks[0]).toBe("IHDR");
+  expect(chunks).toContain("IDAT");
+  expect(chunks.at(-1)).toBe("IEND");
+}
+
+async function downloadCard(page, button, filename) {
+  const png = PNG.sync.read(await downloadBytes(page, button, filename));
+  expect([png.width, png.height]).toEqual([1020, 1860]);
+  return png;
+}
+
+function pixel(png, x, y) {
+  const offset = (y * png.width + x) * 4;
+  return [...png.data.subarray(offset, offset + 4)];
+}
+
+function colorDistance(a, b) {
+  return Math.max(...a.map((channel, index) => Math.abs(channel - b[index])));
+}
+
+test.describe("card export", () => {
+  test.use({ deviceScaleFactor: 3, reducedMotion: "reduce" });
+
+  for (const archetype of archetypes) {
+    test(`downloads ${archetype} with transparent curves and a panel-only grid @export`, async ({
+      page,
+    }, testInfo) => {
+      await withPreview(
+        ["--approve-agent", "codex", "--logs", `codex=${join(fixtures, archetype)}`],
+        async (url) => {
+          const requests = [];
+          const record = (request) => requests.push(request.url());
+          page.on("request", record);
+          try {
+            await page.goto(url);
+            const card = page.locator("[data-card]");
+            await expect(card).toBeVisible();
+            const filename = `agent-wrapped-2026-${archetype}.png`;
+            const png = await downloadCard(page, "Download PNG", filename);
+            if (archetype === "night-owl") {
+              await writeFile(testInfo.outputPath("transparent.png"), PNG.sync.write(png));
+            }
+            const radii = await card.evaluate((element) => {
+              const style = getComputedStyle(element);
+              return [
+                style.borderTopLeftRadius,
+                style.borderTopRightRadius,
+                style.borderBottomRightRadius,
+                style.borderBottomLeftRadius,
+              ].map((radius) => {
+                const [x, y = x] = radius.split(" ").map(Number.parseFloat);
+                return [x, y];
+              });
+            });
+            // CSS scales all radii together when two adjacent radii overlap.
+            const [tl, tr, br, bl] = radii;
+            const scale = Math.min(
+              3,
+              png.width / (tl[0] + tr[0]),
+              png.width / (bl[0] + br[0]),
+              png.height / (tl[1] + bl[1]),
+              png.height / (tr[1] + br[1]),
+            );
+            for (const [index, [rx, ry]] of radii.entries()) {
+              const x = (distance) => (index === 0 || index === 3 ? distance : 1019 - distance);
+              const y = (distance) => (index < 2 ? distance : 1859 - distance);
+              expect(pixel(png, x(0), y(0))[3], archetype).toBe(0);
+              for (const angle of [Math.PI / 6, Math.PI / 4, Math.PI / 3]) {
+                const dx = Math.floor(rx * scale * (1 - Math.cos(angle))) - 3;
+                const dy = Math.floor(ry * scale * (1 - Math.sin(angle))) - 3;
+                expect(pixel(png, x(dx), y(dy))[3], `${archetype} corner ${index}`).toBe(0);
+              }
+            }
+
+            const gridY = 368 * 3;
+            const grid = pixel(png, 26 * 3, gridY);
+            expect(grid[3], archetype).toBe(255);
+            expect(colorDistance(grid, pixel(png, 26 * 3, gridY + 4)), archetype).toBeGreaterThan(
+              5,
+            );
+            expect(
+              colorDistance(pixel(png, 8 * 3, gridY), pixel(png, 8 * 3, gridY + 4)),
+              archetype,
+            ).toBeLessThanOrEqual(2);
+
+            await page.getByText("More options", { exact: true }).click();
+            const backdrop = await downloadCard(page, "Download with backdrop", filename);
+            expect(pixel(backdrop, 0, 0)).toEqual([242, 239, 233, 255]);
+            expect(colorDistance(pixel(backdrop, 26 * 3, gridY), grid)).toBeLessThanOrEqual(2);
+
+            if (archetype === "night-owl") {
+              const reference = PNG.sync.read(
+                await card.screenshot({
+                  path: testInfo.outputPath("export-preview.png"),
+                  style: `
+                  .card-screen { background: #f2efe9 !important; }
+                  .card-screen__stage::before, .card-screen__stage::after { display: none; }
+                  .card-screen__header, .card-screen__intro, .card-screen__footer,
+                  .card-screen__toast, .card-screen__replay { visibility: hidden; }
+                  .card-screen__float {
+                    position: fixed !important;
+                    inset: 0 auto auto 0 !important;
+                    animation: none !important;
+                    transform: none !important;
+                    filter: none !important;
+                  }
+                `,
+                }),
+              );
+              const diff = new PNG({ width: png.width, height: png.height });
+              const changed = pixelmatch(
+                reference.data,
+                backdrop.data,
+                diff.data,
+                png.width,
+                png.height,
+              );
+              await testInfo.attach("export-diff", {
+                body: PNG.sync.write(diff),
+                contentType: "image/png",
+              });
+              expect(changed / (png.width * png.height)).toBeLessThan(0.01);
+            }
+            expect(
+              requests.every((request) => new URL(request).origin === new URL(url).origin),
+            ).toBe(true);
+          } finally {
+            page.off("request", record);
+          }
+        },
+      );
+    });
+  }
+
+  test("copies the transparent PNG and shows selectable alt text @export", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    await withPreview(
+      ["--approve-agent", "codex", "--logs", `codex=${join(fixtures, "night-owl")}`],
+      async (url) => {
+        if (browserName === "chromium") {
+          await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
+        }
+        await page.goto(url);
+        await page.getByRole("button", { name: "Copy image", exact: true }).click();
+        await expect(page.getByRole("status")).toHaveText("Image copied.");
+        if (browserName === "chromium") {
+          const clipboardBytes = await page.evaluate(async () => {
+            const [item] = await navigator.clipboard.read();
+            return Array.from(
+              new Uint8Array(await (await item.getType("image/png")).arrayBuffer()),
+            );
+          });
+          const png = PNG.sync.read(Buffer.from(clipboardBytes));
+          expect([png.width, png.height]).toEqual([1020, 1860]);
+          expect(pixel(png, 0, 0)[3]).toBe(0);
+        }
+        await page.getByText("More options", { exact: true }).click();
+        const stats = await page
+          .locator("[data-card] dl > div")
+          .evaluateAll((rows) =>
+            rows
+              .slice(0, 2)
+              .map(
+                (row) =>
+                  `${row.querySelector("dt").textContent} ${row.querySelector("dd").textContent}`,
+              ),
+          );
+        await expect(page.locator("details p span")).toHaveText(
+          `Night Owl card: FOR A LITTLE EXTRA SLEEP. ${stats.join(", ")}.`,
+        );
+      },
+    );
+  });
+});
+
+test("keeps all four histories and PNG metadata private throughout the preview @export", async ({
+  page,
+  context,
+}) => {
+  const { args, canaries } = await writePrivacyFixtures(fixtures);
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+
+  // Simulate a browser encoder adding a valid tEXt chunk before IEND.
+  const text = Buffer.from(`Comment\0${canaries.join(" ")}`);
+  const chunk = Buffer.alloc(text.length + 12);
+  chunk.writeUInt32BE(text.length);
+  chunk.write("tEXt", 4);
+  text.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, 8 + text.length)), 8 + text.length);
+  await page.addInitScript(
+    (metadata) => {
+      const toBlob = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (callback, ...options) {
+        toBlob.call(
+          this,
+          (blob) => {
+            if (blob?.type !== "image/png") {
+              callback(blob);
+              return;
+            }
+            callback(
+              new Blob([blob.slice(0, -12), new Uint8Array(metadata), blob.slice(-12)], {
+                type: blob.type,
+              }),
+            );
+          },
+          ...options,
+        );
+      };
+    },
+    [...chunk],
+  );
+
+  await withPreview(
+    args,
+    async (url) => {
+      const origin = new URL(url).origin;
+      const externalRequests = [];
+      const previewResponses = [];
+      await context.route("**/*", (route) => {
+        const target = route.request().url();
+        if (new URL(target).origin === origin) return route.continue();
+        externalRequests.push(target);
+        return route.abort();
+      });
+      page.on("websocket", (socket) => externalRequests.push(socket.url()));
+      page.on("response", (response) => {
+        if (response.url() === url || response.url() === `${url}/data`)
+          previewResponses.push(response.text());
+      });
+
+      await page.goto(url);
+      await expect(page.locator(".card-screen__coverage")).toHaveText(
+        "Based on Antigravity CLI, Claude, Codex, Cursor desktop.",
+      );
+      const savedTheme = page.waitForResponse(`${url}/theme/dark`);
+      await page.getByRole("button", { name: "Dark mode" }).click();
+      expect((await savedTheme).status()).toBe(204);
+      const filename = "agent-wrapped-2026-hatchling.png";
+      const transparent = await downloadBytes(page, "Download PNG", filename);
+      await page.getByText("More options", { exact: true }).click();
+      const backdrop = await downloadBytes(page, "Download with backdrop", filename);
+      const outputs = [await page.content(), ...(await Promise.all(previewResponses))];
+      for (const canary of canaries) {
+        for (const output of outputs)
+          expect(output.toLowerCase()).not.toContain(canary.toLowerCase());
+        expect(transparent.includes(canary)).toBe(false);
+        expect(backdrop.includes(canary)).toBe(false);
+      }
+      expect(externalRequests).toEqual([]);
+    },
+    { config: "config-privacy" },
+  );
+});
+
+function contrast(a, b) {
+  function luminance(hex) {
+    return [0.2126, 0.7152, 0.0722].reduce((total, weight, index) => {
+      const channel = Number.parseInt(hex.slice(1 + 2 * index, 3 + 2 * index), 16) / 255;
+      const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      return total + weight * linear;
+    }, 0);
+  }
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+function nightOwlArgs() {
+  return ["--approve-agent", "codex", "--logs", `codex=${join(fixtures, "night-owl")}`];
+}
+
+test.describe("card screen snapshots", () => {
+  test.use({ deviceScaleFactor: 1, reducedMotion: "reduce" });
+
+  for (const [layout, viewport] of Object.entries({
+    desktop: { width: 1280, height: 800 },
+    mobile: { width: 390, height: 844 },
+  })) {
+    for (const colorScheme of ["light", "dark"]) {
+      test(`${layout} in ${colorScheme} mode`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme });
+        await withPreview(nightOwlArgs(), async (url) => {
+          await page.goto(url);
+          await expect(page.getByRole("heading", { level: 1 })).toHaveText("You’re a Night Owl.");
+          await page.evaluate(() => document.fonts.ready);
+          expect(
+            await page
+              .locator(".card-screen")
+              .evaluate((screen) => screen.getAnimations({ subtree: true }).length),
+          ).toBe(0);
+          await expect(page.getByRole("button", { name: "Replay reveal" })).toBeHidden();
+          await expect(page).toHaveScreenshot(`card-screen-${layout}-${colorScheme}.png`, {
+            fullPage: true,
+            maxDiffPixelRatio: 0.015,
+          });
+        });
+      });
+    }
+  }
+});
+
+test("the theme follows the system until a choice is saved across CLI runs", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await withPreview(
+    nightOwlArgs(),
+    async (url) => {
+      await page.goto(url);
+      const screen = page.locator(".card-screen");
+      await expect(screen).toHaveCSS("background-color", "rgb(0, 0, 0)");
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect(screen).toHaveCSS("background-color", "rgb(243, 240, 232)");
+      const saved = page.waitForResponse(`${url}/theme/dark`);
+      const darkMode = page.getByRole("button", { name: "Dark mode" });
+      await expect(darkMode.locator("svg:visible")).toHaveCount(1);
+      await darkMode.click();
+      expect((await saved).status()).toBe(204);
+      await expect(screen).toHaveCSS("background-color", "rgb(0, 0, 0)");
+    },
+    { config: "config-theme" },
+  );
+
+  await withPreview(
+    nightOwlArgs(),
+    async (url) => {
+      await page.goto(url);
+      const lightMode = page.getByRole("button", { name: "Light mode" });
+      await expect(lightMode.locator("svg:visible")).toHaveCount(1);
+      await expect(page.locator(".card-screen")).toHaveCSS("background-color", "rgb(0, 0, 0)");
+    },
+    { config: "config-theme" },
+  );
+});
+
+function observeLayoutShifts(page) {
+  return page.addInitScript(() => {
+    window.layoutShifts = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (!entry.hadRecentInput) window.layoutShifts += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+}
+
+test("the reveal can be skipped, replayed, and finishes without layout shifts", async ({
+  page,
+}) => {
+  await observeLayoutShifts(page);
+  await withPreview(nightOwlArgs(), async (url) => {
+    await page.goto(url);
+    const screen = page.locator(".card-screen");
+    await expect(screen).toHaveAttribute("data-revealing");
+    await page.getByText("Made on your device. Nothing was uploaded.").click();
+    await expect(screen).not.toHaveAttribute("data-revealing");
+    await page.getByRole("button", { name: "Replay reveal" }).click();
+    await expect(screen).toHaveAttribute("data-revealing");
+    await expect(screen).not.toHaveAttribute("data-revealing", { timeout: 6_000 });
+    await expect(page.locator(".card-screen__float")).toHaveCSS("animation-name", "screen-float");
+    expect(await page.evaluate(() => window.layoutShifts)).toBe(0);
+  });
+});
+
+test("exports the same PNG during the reveal, while floating, and in reduced-motion dark mode @export", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await withPreview(nightOwlArgs(), async (url) => {
+    const filename = "agent-wrapped-2026-night-owl.png";
+    await page.goto(url);
+    await expect(page.locator(".card-screen")).toHaveAttribute("data-revealing");
+    const duringReveal = await downloadBytes(page, "Download PNG", filename);
+    await expect(page.getByRole("status")).toHaveText("Download started.");
+    await expect(page.locator(".card-screen__float")).toHaveCSS("animation-name", "screen-float");
+    const floating = await downloadBytes(page, "Download PNG", filename);
+    expect(floating.equals(duringReveal)).toBe(true);
+
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const darkMobile = await downloadBytes(page, "Download PNG", filename);
+    expect(darkMobile.equals(duringReveal)).toBe(true);
+    expect(pixel(PNG.sync.read(darkMobile), 0, 0)[3]).toBe(0);
+  });
+});
+
+for (const [layout, viewport] of Object.entries({
+  desktop: { width: 1440, height: 1000 },
+  mobile: { width: 390, height: 844 },
+})) {
+  test(`the ${layout} loading screen shows a checker shell until the report arrives without shifting`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize(viewport);
+    await observeLayoutShifts(page);
+    const server = `
+    import { selectArchetype } from "./dist/archetypes/index.js";
+    import { preparePreview } from "./dist/cli/preview.js";
+    import { createEmptyMetrics } from "./dist/metrics/index.js";
+
+    const { card } = selectArchetype(createEmptyMetrics(2026));
+    const placeholder = { card, summary: "No approved history found for 2026.", coverage: "" };
+    const preview = await preparePreview();
+    const url = await preview(placeholder, () => new Promise((resolve) => {
+      process.stdin.once("data", () => resolve({ ...placeholder, summary: "Report ready." }));
+    }));
+    console.log("Open your local card at " + url);
+  `;
+    await withPreview(
+      [],
+      async (url, release) => {
+        await page.goto(url);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Preparing your card…");
+        await expect(page.locator("[data-card]")).toBeVisible();
+        await expect(page.locator("[data-card-panel]")).toBeHidden();
+        await expect(page.getByRole("button", { name: "Download PNG" })).toBeHidden();
+        expect((await request.get(new URL("/data", url).href)).status()).toBe(404);
+
+        release.end("ready");
+        await expect(page.getByText("Report ready.")).toBeVisible();
+        await expect(page.locator("[data-card-panel]")).toBeVisible();
+        // Let Chromium deliver layout-shift entries for the report's first painted frame.
+        await page.evaluate(
+          () =>
+            new Promise((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(resolve));
+            }),
+        );
+        expect(await page.evaluate(() => window.layoutShifts)).toBe(0);
+      },
+      { nodeArgs: ["--input-type=module", "-e", server] },
+    );
+  });
+}
+
+test("the coverage note identifies a detected Antigravity IDE folder", async ({ page }) => {
+  const home = join(fixtures, "ide-home");
+  await mkdir(join(home, ".gemini", "antigravity", "conversations"), { recursive: true });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await withPreview(
+    ["--agent", "antigravity"],
+    async (url) => {
+      await page.goto(url);
+      await expect(
+        page.getByText("Excluded sources: Antigravity IDE (experimental)."),
+      ).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("You’re a Hatchling.");
+    },
+    { home },
   );
 });

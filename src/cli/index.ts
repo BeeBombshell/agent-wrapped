@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { selectArchetype } from "../archetypes/index.js";
+import { summarizeArchetype } from "../archetypes/summary.js";
+import { discoverAntigravityLocalSources } from "../ingest/adapters/antigravity.js";
 import {
   AGENTS,
   type Agent,
@@ -9,9 +11,15 @@ import {
   type LogSource,
   streamSessionEvents,
 } from "../ingest/index.js";
-import { computeLegacyMetrics, computeStreamingMetrics } from "../metrics/index.js";
+import {
+  computeLegacyMetrics,
+  computeStreamingMetrics,
+  createEmptyMetrics,
+  type Metrics,
+} from "../metrics/index.js";
 import { approveSources } from "./consent.js";
 import { PreviewError, preparePreview } from "./preview.js";
+import { SOURCE_LABELS, sourceProvider } from "./sources.js";
 
 const VERSION = "0.1.0";
 
@@ -30,7 +38,7 @@ Options:
   --agent <name>           Filter to an agent (repeatable)
                            Supported agents: ${AGENTS.join(", ")}
   --logs <agent=path>      Read only the specified typed sources (repeatable)
-                           Antigravity requires an explicit CLI database or directory
+  --choose-sources        Review which detected sources to include (interactive)
   --approve-agent <name>   Remember permission to read an agent locally (repeatable)
   --deny-agent <name>      Remember a decision to deny access (repeatable)
   --handle <name>          Include an optional handle on the card (20 characters)
@@ -63,6 +71,7 @@ async function main(): Promise<void> {
       year: { type: "string" },
       logs: { type: "string", multiple: true },
       agent: { type: "string", multiple: true },
+      "choose-sources": { type: "boolean" },
       "approve-agent": { type: "string", multiple: true },
       "deny-agent": { type: "string", multiple: true },
       "legacy-json": { type: "boolean" },
@@ -93,29 +102,87 @@ async function main(): Promise<void> {
   if (grants.some((agent) => revocations.includes(agent))) {
     throw new UsageError("Choose either --approve-agent or --deny-agent for each agent.");
   }
+  const choose = values["choose-sources"] === true;
+  if (choose && (!process.stdin.isTTY || !process.stderr.isTTY)) {
+    throw new UsageError("--choose-sources requires an interactive terminal.");
+  }
+  if (choose && (grants.length || revocations.length)) {
+    throw new UsageError("Use --choose-sources without the agent permission flags.");
+  }
 
   const explicitSources = values.logs
     ?.map(typedLog)
     .filter(({ agent }) => !agents || agents.includes(agent));
   const previewPage = preview ? await preparePreview() : undefined;
   const onDiagnostic = (message: string) => console.error(message);
-  const sources = explicitSources ?? (await discoverSources(agents, onDiagnostic));
-  const approvedAgents = await approveSources(sources, grants, revocations);
-  const events = streamSessionEvents({ year, sources, approvedAgents, onDiagnostic });
+  let sources = explicitSources;
+  if (sources === undefined) {
+    const [discovered, antigravityPaths] = await Promise.all([
+      discoverSources(agents, onDiagnostic),
+      !agents || agents.includes("antigravity") ? discoverAntigravityLocalSources() : [],
+    ]);
+    sources = [
+      ...discovered,
+      ...antigravityPaths.map((path): LogSource => ({ agent: "antigravity", path })),
+    ];
+  }
+  const includedSources = await approveSources(sources, grants, revocations, {
+    explicit: explicitSources !== undefined,
+    choose,
+  });
+  const events = streamSessionEvents({
+    year,
+    sources: includedSources,
+    approvedAgents: [...new Set(includedSources.map(({ agent }) => agent))],
+    onDiagnostic,
+    legacy: values["legacy-json"] === true,
+  });
   if (values["legacy-json"]) {
     console.log(JSON.stringify(await computeLegacyMetrics(events, year), null, 2));
     return;
   }
 
-  const metrics = await computeStreamingMetrics(events, year);
   if (previewPage) {
-    const { card } = selectArchetype(metrics, values.handle);
-    const url = await previewPage({ card, hasActivity: metrics.sessions > 0 });
+    const toPreview = (metrics: Metrics, coverage = "") => {
+      const { card } = selectArchetype(metrics, values.handle);
+      return { card, summary: summarizeArchetype(card.archetype, metrics), coverage };
+    };
+    const placeholder = toPreview(createEmptyMetrics(year));
+    const url = await previewPage(placeholder, async () => {
+      const metrics = await computeStreamingMetrics(events, year);
+      const included = metrics.providers.map((provider) => SOURCE_LABELS[provider]);
+      const approved = new Set(includedSources.map(sourceProvider));
+      const excluded = new Set(
+        sources
+          .map(sourceProvider)
+          .filter((provider) => !approved.has(provider))
+          .map((provider) => SOURCE_LABELS[provider]),
+      );
+      const coverage = [
+        included.length ? `Based on ${included.join(", ")}.` : "",
+        excluded.size ? `Excluded sources: ${[...excluded].join(", ")}.` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return toPreview(metrics, coverage);
+    });
     console.log(`Open your local card at ${url}\nPress Ctrl+C when finished.`);
     return;
   }
 
-  console.log(JSON.stringify(metrics, null, 2));
+  const metrics = await computeStreamingMetrics(events, year);
+  console.log(
+    JSON.stringify(
+      {
+        ...metrics,
+        acceptRate: null,
+        rejectRate: null,
+        revertRate: null,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 main().catch((error: NodeJS.ErrnoException) => {
