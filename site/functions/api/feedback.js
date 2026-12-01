@@ -11,5 +11,6 @@ export function onRequest({ request, env }) {
         .run();
       if (!result.success) throw new Error("Feedback insert failed");
     }),
+    env.DISCORD_FEEDBACK_WEBHOOK_URL,
   );
 }

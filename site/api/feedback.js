@@ -10,6 +10,7 @@ export default {
         const sql = neon(databaseUrl);
         await sql`INSERT INTO tester_feedback (submitted_at, answers) VALUES (${submittedAt}, ${answers})`;
       }),
+      process.env.DISCORD_FEEDBACK_WEBHOOK_URL,
     );
   },
 };

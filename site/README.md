@@ -47,6 +47,8 @@ The custom domain, Plausible installation and D1 bindings live in the host accou
 
 ## Review feedback
 
+To get a Discord notification for each saved submission, set `DISCORD_FEEDBACK_WEBHOOK_URL` as a sensitive Production environment variable on Vercel or an encrypted secret on Cloudflare Pages, then redeploy. The message contains no form answers or contact details. Submissions remain saved if Discord is unavailable.
+
 Use the Neon SQL Editor or D1 console to inspect responses. Keep access limited to the maintainers reviewing tester feedback. The form accepts only text, and follow-up details are optional.
 
 ```sql

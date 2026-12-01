@@ -116,7 +116,32 @@ function thankYou() {
   });
 }
 
-export async function handleFeedback(request, saveFeedback) {
+async function notifyDiscord(webhookUrl) {
+  if (!webhookUrl) return;
+
+  try {
+    const url = new URL(webhookUrl);
+    url.searchParams.set("wait", "true");
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content: "New Agent Wrapped tester feedback was saved. Review it in the feedback database.",
+        allowed_mentions: { parse: [] },
+      }),
+      redirect: "error",
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!response.ok) {
+      console.warn(`Discord feedback notification failed (HTTP ${response.status}).`);
+    }
+    await response.body?.cancel();
+  } catch {
+    console.warn("Discord feedback notification failed.");
+  }
+}
+
+export async function handleFeedback(request, saveFeedback, webhookUrl) {
   if (request.method !== "POST") {
     return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } });
   }
@@ -134,9 +159,11 @@ export async function handleFeedback(request, saveFeedback) {
     }
 
     await saveFeedback(new Date().toISOString(), JSON.stringify(answers));
-    return thankYou();
   } catch (error) {
     if (error instanceof FeedbackError) return errorPage(error.status, error.message);
     return errorPage(503, "Feedback storage is unavailable. Please try again later.");
   }
+
+  await notifyDiscord(webhookUrl);
+  return thankYou();
 }
