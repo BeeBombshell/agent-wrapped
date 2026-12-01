@@ -1,0 +1,8 @@
+name = "agent-wrapped-local"
+compatibility_date = "2026-12-01"
+send_metrics = false
+
+[[d1_databases]]
+binding = "FEEDBACK_DB"
+database_name = "agent-wrapped-test"
+database_id = "00000000-0000-4000-8000-000000000001"

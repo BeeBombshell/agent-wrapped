@@ -19,6 +19,9 @@ test-results/
 !docs/**/*.png
 !tests/browser/*-snapshots/*.png
 !fixtures/**/*.png
+!site/public/assets/*.png
+/.wrangler/
+/site/.wrangler/
 
 # Regenerable synthetic logs
 /fixtures/generated/

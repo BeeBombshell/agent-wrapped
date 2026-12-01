@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent Wrapped: your year with your coding agent, wrapped</title>
+    <meta
+      name="description"
+      content="Run one command, get one card, and find out which of 13 archetypes you are. Runs on your machine. Nothing uploaded."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Agent Wrapped" />
+    <meta property="og:title" content="Your year with your coding agent, wrapped." />
+    <meta
+      property="og:description"
+      content="One command. One card. 13 archetypes. It all happens on your machine."
+    />
+    <meta property="og:image" content="/assets/social.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Agent Wrapped with three sample archetype cards: Night Owl, Delegator, and Streaker."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Your year with your coding agent, wrapped." />
+    <meta
+      name="twitter:description"
+      content="One command. One card. 13 archetypes. It all happens on your machine."
+    />
+    <meta name="twitter:image" content="/assets/social.png" />
+    <meta name="twitter:image:alt" content="Three sample Agent Wrapped archetype cards." />
+    <!-- site-metadata -->
+    <link rel="icon" href="/assets/checker.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/assets/checker.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="/assets/bowlby-one-latin-400-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/assets/site.css" />
+    <script type="module" src="/assets/site.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header frame">
+      <a class="wordmark" href="/"
+        ><img src="/assets/checker.svg" width="18" height="18" alt="" />Agent Wrapped</a
+      >
+      <nav class="main-nav" aria-label="Main navigation">
+        <a href="#archetypes">Archetypes</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#privacy">Privacy</a>
+      </nav>
+      <a class="button" href="#hero-command">Get yours</a>
+    </header>
+
+    <main id="main">
+      <section class="hero section-grid">
+        <div class="frame hero-layout">
+          <div class="hero-copy">
+            <p class="eyebrow">2026 · FOR CODING AGENTS</p>
+            <h1>Your year<br />with your<br />coding agent,<br /><span>wrapped.</span></h1>
+            <p class="hero-description">
+              Run one command. Get one card. Find out which of 13 archetypes you are. It all happens
+              on your machine.
+            </p>
+            <div class="command command--hero" id="hero-command">
+              <span class="prompt" aria-hidden="true">$</span><code><!-- install-command --></code>
+              <button type="button" data-copy="hero" aria-label="Copy install command">COPY</button>
+            </div>
+            <p class="supported-intro">Works with Claude · Codex · Cursor · Antigravity CLI</p>
+          </div>
+          <div class="card-fan" aria-label="Sample cards">
+            <img
+              class="fan-left"
+              src="/assets/cards/night-owl.webp"
+              width="680"
+              height="1240"
+              alt="Night Owl sample card. Peak hour 2 AM."
+              fetchpriority="high"
+            />
+            <img
+              class="fan-right"
+              src="/assets/cards/streaker.webp"
+              width="680"
+              height="1240"
+              alt="Streaker sample card. Longest streak 63 days."
+            />
+            <img
+              class="fan-front"
+              src="/assets/cards/delegator.webp"
+              width="680"
+              height="1240"
+              alt="Delegator sample card. Longest autonomous run 2 hours 14 minutes."
+            />
+          </div>
+        </div>
+      </section>
+
+      <section id="archetypes" class="archetypes section-grid" aria-labelledby="archetypes-title">
+        <div class="frame">
+          <p class="eyebrow">THE ARCHETYPES</p>
+          <h2 id="archetypes-title">13 archetypes.<br />Which one are you?</h2>
+          <p class="archetype-description">Each one has its own mascot, shape and stats.</p>
+          <ul class="card-grid">
+            <li>
+              <img
+                src="/assets/cards/night-owl.webp"
+                width="680"
+                height="1240"
+                alt="Night Owl sample card. Peak hour 2 AM."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/speedrunner.webp"
+                width="680"
+                height="1240"
+                alt="Speedrunner sample card. Average prompt 6 words."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/skeptic.webp"
+                width="680"
+                height="1240"
+                alt="Skeptic sample card. Asked ‘are you sure?’ 142 times."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/architect.webp"
+                width="680"
+                height="1240"
+                alt="Architect sample card. Planned first 81% of the time."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/surgeon.webp"
+                width="680"
+                height="1240"
+                alt="Surgeon sample card. Average diff 9 lines."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/delegator.webp"
+                width="680"
+                height="1240"
+                alt="Delegator sample card. Longest autonomous run 2 hours 14 minutes."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/streaker.webp"
+                width="680"
+                height="1240"
+                alt="Streaker sample card. Longest streak 63 days."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/diplomat.webp"
+                width="680"
+                height="1240"
+                alt="Diplomat sample card. Said ‘please’ 318 times."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/detective.webp"
+                width="680"
+                height="1240"
+                alt="Detective sample card. Magnifying-glass mascot."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/refactorer.webp"
+                width="680"
+                height="1240"
+                alt="Refactorer sample card. Broom-carrying mascot."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/vibe-coder.webp"
+                width="680"
+                height="1240"
+                alt="Vibe Coder sample card. Pink mascot on a black panel."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/yak-shaver.webp"
+                width="680"
+                height="1240"
+                alt="Yak Shaver sample card. Spiral-eyed mascot."
+                loading="lazy"
+              />
+            </li>
+            <li>
+              <img
+                src="/assets/cards/hatchling.webp"
+                width="680"
+                height="1240"
+                alt="Hatchling sample card. Mascot with an eggshell hat."
+                loading="lazy"
+              />
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="how-it-works" class="steps section-grid" aria-labelledby="steps-title">
+        <div class="frame">
+          <h2 id="steps-title">Get yours in three steps.</h2>
+          <ol class="step-grid">
+            <li>
+              <span class="step-number" aria-hidden="true">01</span>
+              <h3>Run it</h3>
+              <p>Open a terminal and run one command. It takes about a minute.</p>
+              <div class="command command--step">
+                <span class="prompt" aria-hidden="true">$</span
+                ><code><!-- install-command --></code>
+                <button type="button" data-copy="steps" aria-label="Copy install command">
+                  COPY
+                </button>
+              </div>
+            </li>
+            <li>
+              <span class="step-number" aria-hidden="true">02</span>
+              <h3>Pick your agents</h3>
+              <p>
+                We list the agents found on your machine. You choose which ones to include. Nothing
+                is read without your OK.
+              </p>
+            </li>
+            <li>
+              <span class="step-number" aria-hidden="true">03</span>
+              <h3>Post your card</h3>
+              <p>Download the PNG or copy it, then share it. Tag #AgentWrapped.</p>
+            </li>
+          </ol>
+          <div class="support-list">
+            <span>SUPPORTED</span>
+            <ul aria-label="Supported coding agents">
+              <li>CLAUDE</li>
+              <li>CODEX</li>
+              <li>CURSOR</li>
+              <li>ANTIGRAVITY CLI</li>
+              <li>IDE SUPPORT SOON</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="privacy" class="privacy section-grid" aria-labelledby="privacy-title">
+        <div class="frame privacy-layout">
+          <div>
+            <p class="eyebrow">PRIVACY</p>
+            <h2 id="privacy-title">Your code never leaves your machine.</h2>
+            <p>
+              Everything is computed locally. The only thing that ever leaves is the PNG you choose
+              to post.
+            </p>
+            <a href="/privacy/">Read the privacy page</a>
+          </div>
+          <div class="privacy-lists">
+            <div>
+              <h3>ON THE CARD</h3>
+              <ul>
+                <li><span aria-hidden="true">✓</span>Counts and times</li>
+                <li><span aria-hidden="true">✓</span>A few fixed phrases</li>
+                <li><span aria-hidden="true">✓</span>Your handle, if you add it</li>
+              </ul>
+            </div>
+            <div>
+              <h3>NEVER ON IT</h3>
+              <ul>
+                <li><span aria-hidden="true">✕</span>Prompts</li>
+                <li><span aria-hidden="true">✕</span>File paths or repo names</li>
+                <li><span aria-hidden="true">✕</span>Code or secrets</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="share section-grid" aria-labelledby="share-title">
+        <div class="frame share-layout">
+          <div class="share-copy">
+            <p class="eyebrow">SHARE IT</p>
+            <h2 id="share-title">Made to be posted.</h2>
+            <p>
+              One tap gives you a transparent PNG of just the card, or a version with a backdrop
+              that looks great in a feed.
+            </p>
+            <!-- share-link -->
+          </div>
+          <figure class="share-example">
+            <figcaption>Example post</figcaption>
+            <div class="example-post">
+              <img class="example-avatar" src="/assets/checker.svg" width="44" height="44" alt="" />
+              <div>
+                <p class="example-author">
+                  <strong>Your Name</strong> <span>@yourhandle · 2h</span>
+                </p>
+                <p>Turns out I’m a Delegator 🕶️☕</p>
+                <p>54 min autonomous runs<br />0.3 interruptions per run<br />10 subagents</p>
+                <p>My love language is “I’ll be in a meeting.”</p>
+                <p>What are you? #AgentWrapped</p>
+                <div class="example-art">
+                  <img
+                    src="/assets/cards/delegator.webp"
+                    width="680"
+                    height="1240"
+                    alt="Delegator sample card on a light backdrop."
+                    loading="lazy"
+                  />
+                </div>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section class="final-cta section-grid" aria-labelledby="cta-title">
+        <div class="frame">
+          <h2 id="cta-title">Find your archetype.</h2>
+          <div class="command command--final">
+            <span class="prompt" aria-hidden="true">$</span><code><!-- install-command --></code>
+            <button type="button" data-copy="footer" aria-label="Copy install command">COPY</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="landing-footer">
+      <div class="frame">
+        <nav class="footer-nav" aria-label="Footer navigation">
+          <a href="/privacy/">Privacy</a><a href="<!-- npm-url -->">npm</a
+          ><!-- project-links --><a href="/test/">Tester guide</a>
+        </nav>
+        <p>An independent project. Not affiliated with any agent or editor vendor.</p>
+      </div>
+    </footer>
+    <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+  </body>
+</html>

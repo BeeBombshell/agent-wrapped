@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tester guide | Agent Wrapped</title>
+    <meta
+      name="description"
+      content="Try Agent Wrapped with your own coding-agent history and tell us how it went."
+    />
+    <!-- site-metadata -->
+    <link rel="icon" href="/assets/checker.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="/assets/bowlby-one-latin-400-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/assets/site.css" />
+    <script type="module" src="/assets/site.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header frame">
+      <a class="wordmark" href="/"
+        ><img src="/assets/checker.svg" width="18" height="18" alt="" />Agent Wrapped</a
+      >
+      <a class="button" href="#feedback">Give feedback</a>
+    </header>
+    <main id="main" class="frame tester-layout">
+      <section class="tester-intro" aria-labelledby="tester-title">
+        <div>
+          <h1 id="tester-title">Test Agent Wrapped.</h1>
+          <p>
+            Try it with your own coding-agent history and tell us whether your card feels accurate,
+            familiar, or funny. Set aside about 10 minutes.
+          </p>
+        </div>
+        <img
+          src="/assets/cards/detective.webp"
+          width="680"
+          height="1240"
+          alt="Detective sample card with a magnifying-glass mascot."
+        />
+      </section>
+
+      <div class="tester-columns">
+        <section aria-labelledby="checklist-title">
+          <h2 id="checklist-title">Test checklist</h2>
+          <p>
+            Use Node.js 22.13 or newer, a terminal, and a browser on the same computer. Have some
+            2026 history from Codex CLI, Claude Code, Cursor desktop on macOS, or Antigravity CLI on
+            macOS.
+          </p>
+          <ol class="checklist">
+            <li>
+              <strong>Run the command.</strong> If npm asks to install the package, accept.
+              <div class="command tester-command">
+                <code><!-- tester-command --></code>
+                <button type="button" data-copy="tester" aria-label="Copy tester command">
+                  COPY
+                </button>
+              </div>
+            </li>
+            <li>
+              <strong>Choose your sources.</strong> Enter the numbers for the histories you want to
+              include. If you used two agents this year, try selecting both. Choose
+              <code>none</code> to preview an empty-history card.
+            </li>
+            <li>
+              <strong>Open your card.</strong> Open the local URL printed in the terminal. Check
+              that the coverage note reflects your selections. Narrow the browser window and check
+              that the card stays readable.
+            </li>
+            <li>
+              <strong>Check the result.</strong> Look at the archetype and stats. Write down
+              anything that surprised you or seemed off.
+            </li>
+            <li>
+              <strong>Download and open the PNG.</strong> Check that the whole card appears and the
+              area outside the outline is transparent. Your image viewer may fill that area with its
+              own background.
+            </li>
+            <li>
+              <strong>Send feedback.</strong> Share what worked and where you got stuck, then press
+              Ctrl+C to close the local preview.
+            </li>
+          </ol>
+          <details class="extra-checks">
+            <summary>Extra checks</summary>
+            <ul>
+              <li>Rerun the command, check your saved source choices, and change one selection.</li>
+              <li>
+                If you use Antigravity through T3 Code or the standalone IDE, try that source
+                separately and include the app version in your feedback. These imports are still
+                being verified.
+              </li>
+              <li>
+                Try the PNG export in Safari. Check Copy image, Download with backdrop, and Image
+                alt text.
+              </li>
+              <li>On a slower computer, report any long pauses in the reveal or download.</li>
+            </ul>
+          </details>
+        </section>
+
+        <section id="feedback" class="feedback" aria-labelledby="feedback-title">
+          <h2 id="feedback-title">How did it go?</h2>
+          <p>
+            You can submit even if you got stuck. Keep raw logs, prompts, private URLs, and tokens
+            on your machine. <a href="/privacy/#tester-feedback">How we use feedback</a>.
+          </p>
+          <form action="/api/feedback" method="post">
+            <input type="hidden" name="release" value="<!-- tester-release -->" />
+            <div class="feedback-trap" hidden aria-hidden="true">
+              <label
+                >Leave blank <input name="website" type="text" tabindex="-1" autocomplete="off"
+              /></label>
+            </div>
+            <fieldset>
+              <legend>Your setup</legend>
+              <label
+                >Operating system and browser
+                <input
+                  name="environment"
+                  type="text"
+                  required
+                  maxlength="160"
+                  placeholder="e.g. macOS 15, Safari 18"
+                />
+              </label>
+              <label
+                >Node.js version <span>(optional)</span>
+                <input name="node" type="text" maxlength="32" placeholder="e.g. 22.13.0" />
+              </label>
+            </fieldset>
+            <fieldset class="source-options">
+              <legend>Sources you tried</legend>
+              <label><input type="checkbox" name="source" value="codex" />Codex CLI</label>
+              <label><input type="checkbox" name="source" value="claude" />Claude Code</label>
+              <label><input type="checkbox" name="source" value="cursor" />Cursor desktop</label>
+              <label
+                ><input type="checkbox" name="source" value="antigravity-cli" />Antigravity
+                CLI</label
+              >
+              <label
+                ><input type="checkbox" name="source" value="antigravity-ide" />Antigravity via T3
+                Code</label
+              >
+              <label
+                ><input
+                  type="checkbox"
+                  name="source"
+                  value="antigravity-standalone-ide"
+                />Standalone Antigravity IDE</label
+              >
+            </fieldset>
+            <fieldset class="step-results">
+              <legend>How far did you get?</legend>
+              <div class="feedback-choice">
+                <label for="feedback-run">Run the command</label>
+                <select name="run" id="feedback-run">
+                  <option value="skipped">Skipped</option>
+                  <option value="passed">Passed</option>
+                  <option value="failed">Failed</option>
+                </select>
+              </div>
+              <div class="feedback-choice">
+                <label for="feedback-select">Find and select sources</label>
+                <select name="select" id="feedback-select">
+                  <option value="skipped">Skipped</option>
+                  <option value="passed">Passed</option>
+                  <option value="failed">Failed</option>
+                </select>
+              </div>
+              <div class="feedback-choice">
+                <label for="feedback-preview">Load the card</label>
+                <select name="preview" id="feedback-preview">
+                  <option value="skipped">Skipped</option>
+                  <option value="passed">Passed</option>
+                  <option value="failed">Failed</option>
+                </select>
+              </div>
+              <div class="feedback-choice">
+                <label for="feedback-coverage">Verify included sources</label>
+                <select name="coverage" id="feedback-coverage">
+                  <option value="skipped">Skipped</option>
+                  <option value="passed">Passed</option>
+                  <option value="failed">Failed</option>
+                </select>
+              </div>
+              <div class="feedback-choice">
+                <label for="feedback-export">Download and open the PNG</label>
+                <select name="export" id="feedback-export">
+                  <option value="skipped">Skipped</option>
+                  <option value="passed">Passed</option>
+                  <option value="failed">Failed</option>
+                </select>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Your reaction</legend>
+              <div class="feedback-choice">
+                <label for="feedback-consent">Was it clear which history you allowed?</label>
+                <select name="consent" id="feedback-consent">
+                  <option value="">Choose an answer</option>
+                  <option value="yes">Yes</option>
+                  <option value="partly">Partly</option>
+                  <option value="no">No</option>
+                  <option value="skipped">Skipped</option>
+                </select>
+              </div>
+              <div class="feedback-choice">
+                <label for="feedback-archetype"
+                  >Did the archetype feel right or make you laugh?</label
+                >
+                <select name="archetype" id="feedback-archetype">
+                  <option value="">Choose an answer</option>
+                  <option value="felt-right">Felt right</option>
+                  <option value="funny">Made me laugh</option>
+                  <option value="both">Both</option>
+                  <option value="neither">Neither</option>
+                  <option value="no-card">I didn’t reach the card</option>
+                </select>
+              </div>
+              <div class="feedback-choice">
+                <label for="feedback-plausibility">Did the stats look plausible?</label>
+                <select name="plausibility" id="feedback-plausibility">
+                  <option value="">Choose an answer</option>
+                  <option value="yes">Yes</option>
+                  <option value="partly">Partly</option>
+                  <option value="no">No</option>
+                  <option value="unsure">Couldn’t tell</option>
+                </select>
+              </div>
+              <div class="feedback-choice">
+                <label for="feedback-intrusive">Did any part feel intrusive?</label>
+                <select name="intrusive" id="feedback-intrusive">
+                  <option value="">Choose an answer</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                  <option value="unsure">Unsure</option>
+                </select>
+              </div>
+            </fieldset>
+            <label
+              >What went wrong or felt confusing? <span>(optional)</span>
+              <textarea
+                name="notes"
+                maxlength="2000"
+                rows="4"
+                aria-describedby="notes-hint"
+              ></textarea>
+            </label>
+            <p id="notes-hint" class="field-hint">
+              Describe the step, what you expected, and what happened. Remove personal paths and
+              project names.
+            </p>
+            <label
+              >Contact handle or email <span>(optional)</span>
+              <input name="contact" type="text" maxlength="160" />
+            </label>
+            <button class="button" type="submit">Send feedback</button>
+          </form>
+        </section>
+      </div>
+    </main>
+    <footer class="frame article-footer">
+      <a href="/">Agent Wrapped home</a> <a href="/privacy/">Privacy</a>
+    </footer>
+    <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+  </body>
+</html>
