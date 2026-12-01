@@ -37,7 +37,14 @@ tests/          # Vitest unit and privacy tests, Playwright gallery checks
 
 ## Quickstart
 
-**Requirements:** Node.js `>= 22.13.0`, `pnpm` `>= 10`.
+**Requirements:** Node.js `>= 22.13.0` (and `pnpm >= 10` for local development).
+
+```bash
+# Run directly with npx
+npx @beebombshell/agent-wrapped
+```
+
+For local development:
 
 ```bash
 # Install dependencies
@@ -145,3 +152,9 @@ Codex discovery respects `CODEX_HOME` and Claude discovery respects `CLAUDE_CONF
 - The optional `@handle` comes from `--handle` and is capped at 20 characters.
 - The preview sends requests only to the CLI’s loopback server on your machine. Agent Wrapped strips metadata from the PNG before download or clipboard export.
 - The browser tests check synthetic histories from all four adapters for leaks in the preview and downloads, and check that the preview and download flow makes no external requests.
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE). Bundled font licenses are listed in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
