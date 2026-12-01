@@ -1,5 +1,5 @@
 export const installCommand = "npx @beebombshell/agent-wrapped";
-export const testerRelease = "0.1.0";
+export const testerRelease = "0.1.1";
 export const testerCommand = `${installCommand}@${testerRelease} --year 2026 --choose-sources`;
 
 export const archetypes = [

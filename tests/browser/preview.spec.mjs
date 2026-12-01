@@ -520,7 +520,7 @@ test("copies the sticker, opens a personalized X draft, and links to the gallery
     expect(await draft.evaluate(() => window.opener)).toBeNull();
     await draft.close();
     await expect(page.getByRole("status")).toHaveText(
-      "Sticker copied. Paste it into your X draft.",
+      "Sticker copied. Don’t forget to paste it into your X draft.",
     );
     if (browserName === "chromium") {
       await page.bringToFront();

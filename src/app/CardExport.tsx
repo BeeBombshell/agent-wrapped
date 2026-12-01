@@ -4,6 +4,7 @@ import { ARCHETYPE_DESIGNS } from "../design/archetypes.js";
 import { formatCardAltText, formatExportFilename } from "../export/index.js";
 
 const PUBLIC_SITE = "https://wrapped.beebombshell.com";
+const STICKER_COPIED = "Sticker copied. Don’t forget to paste it into your X draft.";
 
 export function CardExport({
   model,
@@ -65,9 +66,7 @@ export function CardExport({
           navigator.clipboard.write([new ClipboardItem({ "image/png": image })]),
           image,
         ]);
-        showToast(
-          action === "share" ? "Sticker copied. Paste it into your X draft." : "Image copied.",
-        );
+        showToast(action === "share" ? STICKER_COPIED : "Image copied.");
       } else {
         const url = URL.createObjectURL(await image);
         const link = document.createElement("a");
@@ -95,11 +94,7 @@ export function CardExport({
   async function shareOnX() {
     setDraftBlocked(false);
     const copied = await exportImage("share");
-    setShareHelp(
-      copied
-        ? "Sticker copied. Paste it into your X draft."
-        : "Download the PNG and attach it to your X draft.",
-    );
+    setShareHelp(copied ? STICKER_COPIED : "Download the PNG and attach it to your X draft.");
     // Let the clipboard write finish while the preview still has focus.
     const draft = window.open("about:blank", "_blank");
     if (draft) {

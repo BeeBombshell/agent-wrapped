@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
 import { selectArchetype } from "../archetypes/index.js";
 import { summarizeArchetype } from "../archetypes/summary.js";
@@ -21,7 +22,9 @@ import { approveSources } from "./consent.js";
 import { PreviewError, preparePreview } from "./preview.js";
 import { SOURCE_LABELS, sourceProvider } from "./sources.js";
 
-const VERSION = "0.1.0";
+const { version: VERSION } = createRequire(import.meta.url)("../../package.json") as {
+  version: string;
+};
 
 class UsageError extends Error {}
 
