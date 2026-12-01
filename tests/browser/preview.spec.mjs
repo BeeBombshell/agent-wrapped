@@ -311,7 +311,7 @@ test.describe("card export", () => {
                   style: `
                   .card-screen { background: #f2efe9 !important; }
                   .card-screen__stage::before, .card-screen__stage::after { display: none; }
-                  .card-screen__header, .card-screen__intro, .card-screen__footer,
+                  .card-screen__header, .card-screen__intro,
                   .card-screen__toast, .card-screen__replay { visibility: hidden; }
                   .card-screen__float {
                     position: fixed !important;
@@ -488,7 +488,11 @@ function nightOwlArgs() {
   return ["--approve-agent", "codex", "--logs", `codex=${join(fixtures, "night-owl")}`];
 }
 
-test("opens a personalized X draft and links to the public gallery", async ({ page, context }) => {
+test("copies the sticker, opens a personalized X draft, and links to the gallery @export", async ({
+  page,
+  context,
+  browserName,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const referrers = [];
   await context.route(/^https:\/\/(x\.com|wrapped\.beebombshell\.com)\//, async (route) => {
@@ -496,12 +500,16 @@ test("opens a personalized X draft and links to the public gallery", async ({ pa
     await route.fulfill({ body: "" });
   });
   await withPreview([...nightOwlArgs(), "--handle", "secretowner"], async (url) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
+    }
     await page.goto(url);
-    const share = page.getByRole("link", { name: "Share on X" });
+    const share = page.getByRole("button", { name: "Share on X" });
     await expect(share).toBeVisible();
     const peakHour = await page.locator(".wrapped-card__stat").first().locator("dd").textContent();
     expect(referrers).toEqual([]);
     const [draft] = await Promise.all([page.waitForEvent("popup"), share.click()]);
+    await draft.waitForURL("https://x.com/intent/tweet?**");
     const intent = new URL(draft.url());
     expect(intent.origin + intent.pathname).toBe("https://x.com/intent/tweet");
     expect(intent.searchParams.get("url")).toBe("https://wrapped.beebombshell.com/");
@@ -509,7 +517,20 @@ test("opens a personalized X draft and links to the public gallery", async ({ pa
     expect(post).toContain("My 2026 #AgentWrapped archetype is Night Owl.");
     expect(post).toContain(`Peak hour: ${peakHour}`);
     expect(post).not.toContain("secretowner");
+    expect(await draft.evaluate(() => window.opener)).toBeNull();
     await draft.close();
+    await expect(page.getByRole("status")).toHaveText(
+      "Sticker copied. Paste it into your X draft.",
+    );
+    if (browserName === "chromium") {
+      await page.bringToFront();
+      const dimensions = await page.evaluate(async () => {
+        const [item] = await navigator.clipboard.read();
+        const image = await createImageBitmap(await item.getType("image/png"));
+        return [image.width, image.height];
+      });
+      expect(dimensions).toEqual([1020, 1860]);
+    }
 
     const [gallery] = await Promise.all([
       page.waitForEvent("popup"),
@@ -518,6 +539,28 @@ test("opens a personalized X draft and links to the public gallery", async ({ pa
     expect(gallery.url()).toBe("https://wrapped.beebombshell.com/gallery/");
     expect(referrers).toEqual([null, null]);
     await gallery.close();
+  });
+});
+
+test("offers a draft link and PNG instructions when sharing is blocked", async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    window.open = () => null;
+  });
+  await context.route("https://x.com/intent/tweet?**", (route) => route.fulfill({ body: "" }));
+  await withPreview(nightOwlArgs(), async (url) => {
+    await page.goto(url);
+    await page.getByRole("button", { name: "Share on X" }).click();
+    const link = page.getByRole("link", { name: "Open X draft" });
+    await expect(link).toHaveAccessibleDescription(
+      "Download the PNG and attach it to your X draft.",
+    );
+    const [draft] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+    await expect(draft).toHaveURL(/^https:\/\/x\.com\/intent\/tweet\?/);
   });
 });
 
@@ -546,6 +589,16 @@ test.describe("card screen snapshots", () => {
             fullPage: true,
             maxDiffPixelRatio: 0.015,
           });
+          await page.getByText("More options", { exact: true }).click();
+          const panel = page.locator(".card-screen__option-panel");
+          await expect(panel).toBeVisible();
+          expect(
+            await panel.evaluate((element) => {
+              const { right, bottom } = element.getBoundingClientRect();
+              const screen = element.closest(".card-screen").getBoundingClientRect();
+              return right <= screen.right && bottom <= screen.bottom;
+            }),
+          ).toBe(true);
         });
       });
     }
@@ -603,7 +656,7 @@ test("the reveal can be skipped, replayed, and finishes without layout shifts", 
     await page.goto(url);
     const screen = page.locator(".card-screen");
     await expect(screen).toHaveAttribute("data-revealing");
-    await page.getByText("Made on your device. Nothing was uploaded.").click();
+    await page.getByRole("heading", { level: 1 }).click();
     await expect(screen).not.toHaveAttribute("data-revealing");
     await page.getByRole("button", { name: "Replay reveal" }).click();
     await expect(screen).toHaveAttribute("data-revealing");
