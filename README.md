@@ -45,7 +45,7 @@ tests/          # Vitest unit and privacy tests, Playwright gallery checks
 npx @beebombshell/agent-wrapped
 ```
 
-The npm command runs the published release. To try OpenCode or GitHub Copilot CLI support from this checkout, use the local development commands below.
+OpenCode and GitHub Copilot CLI support starts in version `0.2.0`. The commands below run the CLI from a local checkout.
 
 ```bash
 # Install dependencies
@@ -126,7 +126,7 @@ Each metric has per-provider coverage. Skipped records and unreadable inputs can
 
 ### Local history sources
 
-The table describes the repository build. To try the new OpenCode and Copilot CLI adapters, use `pnpm cli` from a checkout with dependencies installed. Run `pnpm build` first for a card preview. The published tester guide pins its own release.
+The table applies to version `0.2.0` and the repository build. If you run the CLI from a checkout with `pnpm cli`, run `pnpm build` first to enable the card preview. The published tester guide pins its own release.
 
 | History source | Default discovery | Explicit `--logs` input |
 | --- | --- | --- |
@@ -137,7 +137,7 @@ The table describes the repository build. To try the new OpenCode and Copilot CL
 | OpenCode (`opencode`) | `${XDG_DATA_HOME:-~/.local/share}/opencode/opencode.db`, overridable with `OPENCODE_DB` | SQLite file with `message` and `part`, or `session_message` and optional `session_part` |
 | GitHub Copilot CLI (`copilot`) | `${COPILOT_HOME:-~/.copilot}/session-state/<session-id>/events.jsonl` | `events.jsonl`, a session directory, or the `session-state` directory |
 
-An absolute `OPENCODE_DB` selects that file. A relative value is resolved inside the OpenCode data directory. `OPENCODE_DB=:memory:` skips discovery. Copilot support is limited to the local CLI event store. `opencode` and `copilot` are also the provider IDs in the default JSON and the corresponding coverage entries when applicable.
+An absolute `OPENCODE_DB` selects that file. A relative value is resolved inside the OpenCode data directory. `OPENCODE_DB=:memory:` skips discovery. Copilot sessions from VS Code use this adapter when they write to the same local event store. `opencode` and `copilot` are also the provider IDs in the default JSON and the corresponding coverage entries when applicable.
 
 #### Antigravity history support
 
@@ -161,7 +161,7 @@ The experimental standalone import measures recognized activity and flags incomp
 | **1. Ingestion & Metrics** | Streaming JSONL parsers + pure metric functions | `agent-wrapped stats --json` with initial session, prompt, and tool metrics | In Progress |
 | **1B. Multi-agent adapters** | Consent, local adapters, and combined metrics | Privacy-safe combined CLI report with per-provider coverage | Complete |
 | **1C. IDE surfaces** | Antigravity through T3 Code and the standalone IDE | Separate source choices and coverage | Implemented, controlled count checks pending |
-| **OpenCode and Copilot CLI** | Local SQLite and session event logs | Existing consent and coverage for both providers | Implemented in this checkout |
+| **OpenCode and Copilot CLI** | Local SQLite and session event logs | Existing consent and coverage for both providers | Available in `0.2.0` |
 | **2. Archetype Engine** | Normalized `[0,1]` scoring across 13 archetypes | Deterministic `CardModel` + 200-fixture balance check | Complete |
 | **3. Design System & Mascots** | Tokens, 13 shapes, SVG expression kit & mascots, `/gallery` | Pixel-verified cards, >= 4.5:1 contrast, wordmark clearance | Complete |
 | **4. Data-to-Card Integration** | Formatting, zero/edge fallbacks, CLI -> local browser flow | `agent-wrapped` renders a card from approved local history | Complete |

@@ -5,7 +5,7 @@ Agent Wrapped reads the coding-agent history you approve on your computer and tu
 ## Before you start
 
 - Use a computer with Node.js 22.13 or newer, a terminal, and a web browser. Run `node --version` if you're unsure which version you have.
-- Use local history from 2026. The published tester release covers Codex CLI, Claude Code, Cursor desktop on macOS, and Antigravity. If you try Antigravity through T3 Code or the experimental standalone IDE import, include the surface and version in your feedback. Use the source checkout instructions below for OpenCode or GitHub Copilot CLI.
+- Use local history from 2026. The default tester command covers Codex CLI, Claude Code, Cursor desktop on macOS, and Antigravity. If you try Antigravity through T3 Code or the experimental standalone IDE import, include the surface and version in your feedback. Use version `0.2.0` for OpenCode or GitHub Copilot CLI.
 - Run the command and open the card on the same computer. The card preview runs locally. The feedback form receives the answers you submit.
 
 ## Test checklist
@@ -22,16 +22,16 @@ Agent Wrapped reads the coding-agent history you approve on your computer and tu
 5. **Export and open the PNG.** Click **Download PNG** and open the downloaded file. Check that the card is complete and that the space outside its outline is transparent. A photo viewer may fill transparent areas with its own background.
 6. **Send feedback** using the questions below, then press Ctrl+C in the terminal to close the preview.
 
-### Test OpenCode or GitHub Copilot CLI from source
+### Test OpenCode or GitHub Copilot CLI
 
-From the repository root, install dependencies with `pnpm install`, build with `pnpm build`, and run one of these in an interactive terminal. Use a year with local activity.
+Run one of these in an interactive terminal. Use a year with local activity.
 
 ```sh
-pnpm cli --year 2026 --agent opencode --choose-sources
-pnpm cli --year 2026 --agent copilot --choose-sources
+npx @beebombshell/agent-wrapped@0.2.0 --year 2026 --agent opencode --choose-sources
+npx @beebombshell/agent-wrapped@0.2.0 --year 2026 --agent copilot --choose-sources
 ```
 
-If nothing is detected, see the [discovery paths and explicit import examples](../README.md#local-history-sources). To inspect JSON instead of opening the card, use `pnpm --silent cli stats --json` with the same flags. Check the provider list and coverage alongside the counts. Mention the app or CLI version and whether you used auto-discovery or a supplied path.
+If nothing is detected, see the [discovery paths and explicit import examples](../README.md#local-history-sources). To inspect JSON, add `stats --json` before the flags. Check the provider list and coverage alongside the counts. Mention the app or CLI version and whether you used auto-discovery or a supplied path.
 
 ### Extra checks if you have time
 
