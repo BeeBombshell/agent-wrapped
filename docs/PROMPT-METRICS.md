@@ -9,14 +9,16 @@ Approved local history → provider adapter → shared prompt matcher
 
 ## Where prompt text comes from
 
-The CLI discovers history or takes explicit `--logs` paths and checks per-agent consent before the adapters read it. Each adapter identifies user input in its own log format and sends the extracted text to the same [`prompt()` function](../src/ingest/records.ts).
+The CLI discovers history or takes explicit `--logs` paths and checks saved source consent before the adapters read it. Each adapter identifies user input in its own log format and sends the extracted text to the same [`prompt()` function](../src/ingest/records.ts).
 
 | Adapter | Text passed to the matcher |
 | --- | --- |
-| Codex | User-role `input_text` blocks from JSONL. Explicitly non-client-authored records and known injected context wrappers are skipped. |
+| Codex | User-role `input_text` blocks or recognized completed `UserMessage` items from JSONL. The response-item parser filters known injected context wrappers and checks authorship metadata. |
 | Claude Code | User-role strings or text blocks from JSONL. The adapter skips tool-result records, sidechains, metadata, compact summaries, and API error records. |
 | Cursor | Text in SQLite conversation bubbles with `type === 1`. |
-| Antigravity | UTF-8 text from the user-input step payload in a supported conversation database. |
+| Antigravity | UTF-8 text from the user-input step payload in a supported conversation database. For T3 Code, the parser extracts the request from its known wrapper. |
+| OpenCode | User message text or eligible `text` parts from SQLite. Part records marked synthetic or ignored are skipped. |
+| GitHub Copilot CLI | `data.content` from recognized `user.message` events in the local CLI log. |
 
 Assistant messages and tool activity have separate record-handling paths. Text pasted by a user, including quotes, code, and logs, is scanned as part of that user's prompt.
 
@@ -49,4 +51,4 @@ After joining and trimming the text, `prompt()` checks whether it starts with `f
 
 Text matching runs inside the local Node CLI. It uses regular expressions, with no model call or external service. The adapters read the original history to extract the signals, and the metrics layer receives counts and flags. The original logs remain on disk in the source applications.
 
-The [ingestion tests](../tests/phase-one.test.ts) check repeated and case-insensitive matches, exclusion of injected context, and absence of planted text in normalized events and metrics. The [mixed-provider tests](../tests/phase-one-b.test.ts) check combined counts and coverage. The [preview privacy test](../tests/browser/preview.spec.mjs) checks rendered HTML, preview responses, and PNG exports for planted strings and asserts that the browser makes zero requests outside the loopback preview origin.
+The [ingestion tests](../tests/phase-one.test.ts) check repeated and case-insensitive matches, exclusion of injected context, and absence of planted text in normalized events and metrics. The [mixed-provider tests](../tests/phase-one-b.test.ts) check combined counts and coverage. The [OpenCode and Copilot tests](../tests/local-providers.test.ts) verify prompt counts and check that planted prompt text and native IDs stay out of normalized events and CLI output. The [preview privacy test](../tests/browser/preview.spec.mjs) checks rendered HTML, preview responses, and PNG exports for planted strings and asserts that the browser makes zero requests outside the loopback preview origin.

@@ -292,7 +292,7 @@ Shared helpers: stroke `#111` width 3, round caps and joins; blush = two white c
 - Nothing on a card may be derived verbatim from user content: no prompt text, filenames, repo names, branch names or code. Counts, times and fixed phrases only.
 - Quoted phrases on the card (`"PLEASE"`, `"CONTINUE"`) come from a fixed allowlist the product defines, never from arbitrary user text.
 - Handle is opt-in, user-typed, 20 characters max; never auto-filled from email.
-- Everything renders locally. The only thing that leaves the machine is the PNG the user chooses to share.
+- The card renders and exports locally. **Share on X** opens a draft with the archetype, year, up to two displayed stats, and the public site link. The user chooses when to paste or attach the PNG and post it.
 
 ---
 
@@ -301,7 +301,7 @@ Shared helpers: stroke `#111` width 3, round caps and joins; blush = two white c
 - Render the card node at 340 × 620 CSS px and export at **3x** (1020 × 1860) as PNG with **transparent** background outside the shape.
 - Embed fonts first; wait for `document.fonts.ready` before capture.
 - Export only the card element, never the page background or artboard.
-- Filename: `agent-wrapped-2026-<archetype-slug>.png`.
+- Filename: `agent-wrapped-<year>-<archetype-slug>.png`.
 - Verify automatically that the four outer corners and a few pixels outside the curve have alpha 0.
 - Offer a second download with a solid backdrop color (for platforms that flatten transparency). Test how X renders both and pick the default.
 

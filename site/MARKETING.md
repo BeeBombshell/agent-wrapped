@@ -7,8 +7,8 @@ Mockups live in the Design canvas: **Landing page · Desktop**, **Tweet mockups*
 - **One line:** Your year with your coding agent, wrapped.
 - **What it is:** one command, one shareable character card, 13 archetypes.
 - **Why people share it:** it is flattering and funny, it says something about how they work, and the card is a good-looking sticker.
-- **Why people trust it:** it runs on their machine, uses counts instead of content, and nothing is uploaded.
-- **Audience:** developers who use coding agents daily (Claude, Codex, Cursor, Antigravity CLI), especially on X, Hacker News and developer communities.
+- **Why people trust it:** the CLI processes approved history locally and uses counts and fixed copy for the card. The website receives feedback only when someone submits the tester form.
+- **Audience:** developers who use coding agents daily, especially on X, Hacker News and developer communities.
 
 ## 2. Naming and trademark caution
 
@@ -17,16 +17,16 @@ Mockups live in the Design canvas: **Landing page · Desktop**, **Tweet mockups*
 
 ## 3. Landing page
 
-Structure (see the canvas board):
+The public site uses the original canvas structure. The landing page previews a selection of cards and links to all 13 at `/gallery/`. The [CLI README](../README.md#local-history-sources) tracks source support for the repository build.
 
 1. **Hero:** headline, one-sentence promise, copyable command (`npx @beebombshell/agent-wrapped`), supported agents line, three fanned cards.
-2. **Archetype showcase** (black section): all 13 mini cards, "Which one are you?"
-3. **How to get yours:** three steps (run it, pick your agents, post your card) and a supported-agents strip. IDE support is labeled "soon".
+2. **Archetype showcase** (black section): sample cards and a link to the full gallery.
+3. **How to get yours:** three steps (run it, pick your agents, post your card) and a supported-agents strip.
 4. **Privacy:** "Your code never leaves your machine," with an On the card / Never on it comparison.
 5. **Share it:** a tweet-style preview and the `#AgentWrapped` tag.
 6. **Final CTA:** "Find your archetype." plus the command again.
 
-To do for the real page: mobile layout, real GitHub/X links, favicon and social preview image (use the Hero fan of cards, 1200 × 630), and the privacy page that backs up every claim above.
+The production build includes the responsive layout, GitHub link, favicon, 1200 × 630 social image, and privacy page. The official X link appears when configured.
 
 ## 4. Soft launch plan
 
@@ -76,22 +76,17 @@ Notes: images should be the **with backdrop** export so they look right in the f
 
 ## 6. Assets checklist
 
-- [ ] Hero image (fan of 3 cards, 1200 × 630) for social preview
+- [x] Hero image (fan of 3 cards, 1200 × 630) for social preview
 - [ ] Short screen recording or GIF of the reveal animation
 - [ ] One image per archetype with backdrop (13)
 - [ ] 2x2 collage images for teasers
 - [ ] Alt text for every image
 - [ ] Privacy page, README, and a short "how it works" explainer
-- [ ] Prefilled share text (see section 7)
+- [x] Prefilled share text (see section 7)
 
 ## 7. Share flow (the growth loop)
 
-The card is the ad, so make the post easy and make the source easy to find:
-
-- Prefilled post text on the Share button, for example: `I'm a [Archetype] #AgentWrapped` plus the link. The user can edit it.
-- Put the link and hashtag in the prefilled text, not on the card (the card stays a clean sticker).
-- Consider a very small "npx @beebombshell/agent-wrapped" chip on the **backdrop** version only (outside the card), so screenshots carry the install hint.
-- Use a short link with a campaign tag (see analytics) so you can tell where visits come from.
+**Share on X** copies the transparent sticker when clipboard access is available and opens an editable draft with the archetype, year, up to two stats, `#AgentWrapped`, and the public site link. The user pastes the sticker or attaches a downloaded PNG. The preview also links to the public archetype gallery. The public site’s hashtag link can include campaign parameters when `SITE_URL` is configured.
 
 ## 8. Metrics
 
@@ -121,4 +116,4 @@ Signals that don't need any telemetry:
 | Privacy fear ("it reads my sessions") | Consent per agent, local only, public privacy page, canary tests in CI |
 | Wrong or thin data on a shared card | Coverage rules (PLAN.md Phase 1B), Hatchling fallback, "partial coverage" line |
 | Cards that feel like ranking or shaming | Copy rules in DESIGN.md section 8 |
-| Unsupported agents or IDEs | Clear "supported" strip and "detected, not included yet" message |
+| Unsupported agents or IDEs | Document supported surfaces and use the preview’s source coverage label |

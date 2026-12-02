@@ -1,6 +1,6 @@
 # LANDING.md: build the Agent Wrapped website
 
-Instructions for the coding agent. Read **DESIGN.md** (tokens, copy voice) and **MARKETING.md** (page purpose) first.
+Original implementation brief for the public website. The built site includes a landing page, the public gallery at `/gallery/`, and the tester guide and feedback form at `/test/`. See the [site README](README.md) for the current build and deployment flow, the [design specification](../DESIGN.md) for tokens and copy, and the [marketing notes](MARKETING.md) for positioning.
 
 ## 1. What you are given
 

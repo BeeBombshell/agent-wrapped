@@ -1,7 +1,7 @@
 # PLAN.md: Agent Wrapped (your year with your coding agent)
 
 > Project name: **Agent Wrapped**. CLI command: `agent-wrapped`. Package/repo slug: `agent-wrapped`.
-> Read **DESIGN.md** first. It is the source of truth for the card's look, copy, palettes, shapes and export rules.
+> This plan records the original phases and remaining verification gates. See [architecture.md](architecture.md) for the current data flow and [DESIGN.md](DESIGN.md) for the visual specification.
 
 ## 0. Goal
 
@@ -11,7 +11,7 @@ A local-first command that reads a person's coding-agent history, assigns them o
 
 ## 1. Principles for the agent doing the work
 
-1. **Local only.** No network calls with user data. The only output that leaves the machine is the PNG the user chooses to share.
+1. **Local only.** Process approved logs locally. The user controls sharing the exported PNG or opening an X draft with a short summary and displayed stats.
 2. **Never put user content on a card.** Only counts, times and allowlisted phrases (see DESIGN.md section 9).
 3. **Small, verifiable steps.** Each phase ends with tests that pass and a demo command. Do not start the next phase until the current phase's acceptance criteria pass.
 4. **Match the design exactly.** Mascot geometry, shapes, colors and spacing come from DESIGN.md. Do not restyle. Ask before changing the design.
@@ -29,17 +29,20 @@ A local-first command that reads a person's coding-agent history, assigns them o
 
 ```
 /src
-  /ingest        # adapter registry + one adapter per agent (codex, claude, cursor, antigravity) -> normalized events
+  /ingest        # adapter registry and local history readers → normalized events
   /metrics       # events -> Metrics (pure functions)
   /archetypes    # scoring, selection, copy tables, config
   /design        # tokens, shapes, fonts, Mascot component, Card component
-  /export        # DOM -> PNG (3x, transparent), clipboard, download
+  /export        # DOM → PNG (3x, transparent), metadata stripping, alt text
   /cli           # `agent-wrapped` command, flags, local server
 /fixtures        # synthetic session logs, one per archetype + edge cases
-/docs            # DESIGN.md, PLAN.md, NOTES.md
+/docs            # engineering notes, metric definitions, tester guide
+/site            # public website, sample gallery, and feedback endpoint
 ```
 
 ## 3. Data contracts
+
+These are the initial design contracts. The shipped [event](src/ingest/types.ts), [metrics](src/metrics/types.ts), and [card](src/archetypes/types.ts) types define the current fields.
 
 ```ts
 // Normalized event (output of /ingest). No raw user text beyond what metrics need in memory.
@@ -156,9 +159,9 @@ One combined report across all of a person's agents, with `--agent <name>` (repe
 - Each adapter has fixtures for: empty history, locked DB, changed schema, missing timestamps.
 - Antigravity does not ship in the default build until the gate passes.
 
-### Phase 1C: IDE surfaces (deferred; start after Phase 4 or 5, 2 to 4 days)
+### Phase 1C: IDE surfaces
 
-**Status: deferred.** Do not start before Phase 4 or 5 is done, unless a blocker appears. v1 ships with the surfaces that already passed the Phase 1B gate; this phase adds IDE support if it passes the same gate.
+Antigravity through T3 Code and the experimental standalone Antigravity IDE importer are implemented. Each is offered separately in source selection. Controlled count comparisons and additional platform checks remain open.
 
 **Tasks**
 - **Antigravity IDE, step 1: Export Chat.** Check whether the IDE's Export Chat output includes agent activity (tool calls and edits) and trustworthy timestamps. If yes, build an export-import adapter first (more stable than reading databases).
@@ -177,6 +180,10 @@ One combined report across all of a person's agents, with `--agent <name>` (repe
 - Each added surface has controlled-session fixtures and passes the gate on its own.
 - The mixed fixture (CLI + IDE for the same agent) shows correct deduplication, shared calendar totals and union-of-intervals hours.
 - Privacy canaries (including auth-style tokens) never appear in output.
+
+### OpenCode and GitHub Copilot CLI
+
+The local adapters use the existing discovery, consent, and coverage flow. OpenCode reads supported SQLite layouts through the snapshot reader. GitHub Copilot CLI reads local session event logs. See the [source table](README.md#local-history-sources) for paths and import commands. Verify provider-version and platform coverage before expanding support claims.
 
 ### Phase 2: Archetype engine (1 to 2 days)
 
@@ -292,28 +299,28 @@ Tagline idea: *Your year with your coding agent, wrapped.*
 
 ## 8. npm release plan
 
-The release candidate starts from `main` at `3f62d68`, which already includes the four-adapter canaries, DOM and preview-response scans, PNG metadata stripping, and the Playwright external-request assertion. The current npm dry run includes the compiled CLI and preview, along with source, tests, and fixtures. `package.json` still marks the package private. Start naming and tester recruitment while preparing the candidate, then run the gates below against the version that will ship.
+The first release candidate started at `3f62d68` with the original four-adapter canaries and browser privacy checks. The package is now publishable, and [package.json](package.json) allowlists the compiled CLI, preview assets, and third-party notices. The published tester guide pins `0.1.1`. Apply the gates below to the exact candidate for each subsequent release.
 
 ### 1. Clear the name and choose the supported surfaces
 
 - Check `Agent Wrapped` and the `WRAPPED` card wordmark for trademark and brand-confusion risk in the intended launch markets, including Spotify's use. Record the decision and check npm name, domain, and social-handle availability. If the name needs to change, update the package, bin, card wordmark, export filename, and docs before generating release screenshots. Consider the local consent and theme paths when renaming.
-- Use the currently documented scope as the default candidate: Codex CLI, Claude Code, Cursor desktop where verified, and opt-in Antigravity CLI. Confirm the supported platform and metric claims in the README against the adapter tests and `docs/NOTES.md`. Keep the coverage fallback for any metric that is still unverified.
-- Include the in-progress Antigravity IDE adapter only if Phase 1C passes. Reconcile the ADR with the full gate: two app versions, at least 90% trustworthy timestamps, counts within 5% of hand-checked sessions, and a diagnostic when the schema changes. Verify consent and explicit-source isolation with a temporary home, add mixed CLI/IDE dedupe and coverage tests, and add IDE privacy canaries. If evidence remains incomplete, ship from the verified scope and keep the detected-but-excluded notice.
+- Confirm the README’s source, platform, and metric claims against the candidate’s adapter tests and engineering notes. Carry forward coverage handling for incomplete inputs.
+- Keep the standalone Antigravity IDE import labeled experimental until its gate passes across two app versions, with at least 90% trustworthy timestamps, counts within 5% of hand-checked sessions, and a diagnostic for unsupported schemas. Verify OpenCode and Copilot CLI against controlled sessions and record the versions and tested platforms.
 
 ### 2. Build and smoke-test the npm tarball
 
-- Confirm the first published version and license. Allowlist the compiled CLI, its runtime imports and the built preview assets, including fonts. Include the applicable license and bundled-font notices. Check the CLI shebang and npm bin entry. Remove `private: true` once the package is ready to publish. Start packaging from a clean build so old output cannot land in the tarball.
+- Confirm the first published version and license. Allowlist the compiled CLI, its runtime imports and the built preview assets, including fonts. Include the applicable license and bundled-font notices. Check the CLI shebang and npm bin entry. Start packaging from a clean build so old output cannot land in the tarball.
 - Run `npm pack --dry-run --json`, inspect the file list for the expected runtime assets and unwanted source, tests, fixtures, or local data, then create the candidate tarball with `npm pack`. Install it in a clean temp project outside the repo. On the declared minimum Node version and a supported current version, run `--help`, `stats --json`, and the default preview using synthetic history. Confirm the installed CLI loads its own JS, CSS, and fonts, downloads a PNG, and stops cleanly. Test the documented platforms, including SQLite-backed paths wherever support is claimed.
 
 ### 3. Close privacy and visual QA
 
-- Run the existing privacy check against the installed candidate. Confirm the four approved sources contribute, then scan JSON stats, diagnostics, preview HTML and data, and exported PNGs for the planted strings. Confirm transparent and backdrop downloads and clipboard images decode with the expected PNG chunk allowlist. Require zero off-origin browser requests and WebSockets during preview and export, with the CLI's own loopback origin serving the local UI. Exercise the CLI with external egress blocked so a browser-only assertion also has a CLI-side check.
-- Run lint, typecheck, unit tests and Playwright in CI. Reproduce the reported 2.11–2.81% Linux arm64 artboard diff with the pinned browser and compare the diff images to the baseline. Fix rendering defects. If the difference is confirmed as platform rasterization, review and pin a Linux arm64 baseline while keeping the existing checks for other platforms. Run the gallery and export checks for all 13 archetypes and the light/dark desktop/mobile preview checks. Spot-check native Safari and a synthetic PNG after X processing before claiming those behaviors in the docs.
+- Run the existing privacy check against the installed candidate. Confirm all approved fixture sources contribute, then scan JSON stats, diagnostics, preview HTML and data, and exported PNGs for the planted strings. Confirm transparent and backdrop downloads and clipboard images decode with the expected PNG chunk allowlist. Require zero off-origin browser requests and WebSockets during preview and export, with the CLI's own loopback origin serving the local UI. Exercise the CLI with external egress blocked so a browser-only assertion also has a CLI-side check.
+- Run lint, typecheck, unit tests and Playwright in CI. Compare the gallery against the checked-in platform baselines and review any differences. Run the gallery and export checks for all 13 archetypes and the light/dark desktop/mobile preview checks. Spot-check native Safari and a synthetic PNG after X processing before claiming those behaviors in the docs.
 
 ### 4. Dogfood the candidate and finish the README
 
 - Recruit at least 10 people to install from the tarball and run it on their own local history. Cover each advertised source and a mix of agents and operating systems. Ask whether the card felt right or funny, whether it felt intrusive, and whether numbers seemed accurate. Collect ratings and sanitized feedback. Require at least 8 of the first 10 to say the result felt right or was funny, fix release-blocking findings, and rerun affected checks after any scoring or copy changes.
-- Proposed handle decision for the first release: leave it blank by default and keep `--handle` as the explicit opt-in. Confirm during dogfooding and record the decision. Defer story mode, rarity variants, and a multi-agent archetype until after the first release.
+- The handle stays blank by default. The `--handle` flag adds one explicitly. Defer story mode, rarity variants, and a multi-agent archetype until after the first release.
 - Put the npm install and first-run commands ahead of contributor setup. Document consent, supported surfaces and platform limits, local network behavior, the handle flag, and how to export. Add preview and card screenshots generated from synthetic data using the final wordmark. Verify the screenshots render on npm if they are hosted outside the tarball.
 
 ### 5. Hand off the verified release

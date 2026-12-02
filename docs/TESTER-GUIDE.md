@@ -5,7 +5,7 @@ Agent Wrapped reads the coding-agent history you approve on your computer and tu
 ## Before you start
 
 - Use a computer with Node.js 22.13 or newer, a terminal, and a web browser. Run `node --version` if you're unsure which version you have.
-- Use local history from 2026 in Codex CLI, Claude Code, Cursor desktop on macOS, or Antigravity CLI on macOS. If you also use Antigravity through T3 Code or the standalone IDE, try it separately and tell us which surface and version you used. Those imports are still being verified.
+- Use local history from 2026. The published tester release covers Codex CLI, Claude Code, Cursor desktop on macOS, and Antigravity. If you try Antigravity through T3 Code or the experimental standalone IDE import, include the surface and version in your feedback. Use the source checkout instructions below for OpenCode or GitHub Copilot CLI.
 - Run the command and open the card on the same computer. The card preview runs locally. The feedback form receives the answers you submit.
 
 ## Test checklist
@@ -13,7 +13,7 @@ Agent Wrapped reads the coding-agent history you approve on your computer and tu
 1. Run this in an interactive terminal. If npm asks to install the package, accept.
 
    ```sh
-   npx @beebombshell/agent-wrapped@0.1.0 --year 2026 --choose-sources
+   npx @beebombshell/agent-wrapped@0.1.1 --year 2026 --choose-sources
    ```
 
 2. **Check source selection.** Look for the agents you expect. Enter their numbers, such as `1,3`, to approve them. If you use multiple agents, select two you expect to have activity this year. You can choose `none` if you prefer to try the preview without using your history.
@@ -22,11 +22,22 @@ Agent Wrapped reads the coding-agent history you approve on your computer and tu
 5. **Export and open the PNG.** Click **Download PNG** and open the downloaded file. Check that the card is complete and that the space outside its outline is transparent. A photo viewer may fill transparent areas with its own background.
 6. **Send feedback** using the questions below, then press Ctrl+C in the terminal to close the preview.
 
+### Test OpenCode or GitHub Copilot CLI from source
+
+From the repository root, install dependencies with `pnpm install`, build with `pnpm build`, and run one of these in an interactive terminal. Use a year with local activity.
+
+```sh
+pnpm cli --year 2026 --agent opencode --choose-sources
+pnpm cli --year 2026 --agent copilot --choose-sources
+```
+
+If nothing is detected, see the [discovery paths and explicit import examples](../README.md#local-history-sources). To inspect JSON instead of opening the card, use `pnpm --silent cli stats --json` with the same flags. Check the provider list and coverage alongside the counts. Mention the app or CLI version and whether you used auto-discovery or a supplied path.
+
 ### Extra checks if you have time
 
 - **Saved choices.** Stop the preview and rerun the same command. Check whether your previous choices are visible. Change one selection and check that the coverage note updates.
 - **Browser and device.** Try the export in native Safari if you have it. On a slower laptop, note any visible pause or stutter during the reveal or download.
-- **Share controls.** Try **Copy image**, **Download with backdrop**, and **Image alt text**. Mention which controls worked in your browser.
+- **Share controls.** Try **Copy image** and the controls under **More options**. Click **Share on X** and check that you can paste the image into the draft or attach the download. Check that **Explore all archetypes** opens the public gallery. Mention which controls worked.
 
 ## Feedback form questions
 
@@ -34,7 +45,7 @@ Agent Wrapped reads the coding-agent history you approve on your computer and tu
 | --- | --- |
 | Which operating system and browser did you use? | Short answer, with version if known |
 | Which Node.js version did you use? | Short answer, if known |
-| Which sources did you try? | Select all that apply. Codex CLI, Claude Code, Cursor desktop, Antigravity CLI, Antigravity via T3 Code, standalone Antigravity IDE, or none |
+| Which sources did you try? | Select all that apply. Codex CLI, Claude Code, Cursor desktop, Antigravity CLI, Antigravity via T3 Code, standalone Antigravity IDE, OpenCode, GitHub Copilot CLI, or none |
 | How far did you get? | Mark each step as passed, failed, or skipped. Run command, find and select sources, load card, verify included sources, download and open PNG |
 | Was it clear which history you were allowing the CLI to read? | Yes, partly, no, or skipped |
 | Did the archetype feel right or make you laugh? | Felt right, made me laugh, both, neither, or didn't reach the card |

@@ -1,6 +1,6 @@
 # Agent Wrapped website
 
-The public site lives in this directory of the CLI repository. The source is plain HTML, CSS, and JavaScript. The approved desktop reference is in [landing/index.html](landing/index.html). The build publishes `site/public/` and the feedback endpoint for the chosen host.
+The public site lives in this directory of the CLI repository. The source is plain HTML, CSS, and JavaScript. The approved desktop reference is in [landing/index.html](landing/index.html). The build turns `site/public/` into `site/dist/`, with hashed assets, the 13-card `/gallery/`, the tester guide at `/test/`, and the privacy page. The feedback endpoint is deployed through the chosen host. For the local CLI and ingestion flow, see the [architecture guide](../architecture.md).
 
 ## Build and preview
 
@@ -11,7 +11,7 @@ node site/build.mjs
 python3 -m http.server 4178 --bind 127.0.0.1 --directory site/dist
 ```
 
-Open `http://127.0.0.1:4178/` or `http://127.0.0.1:4178/test/`. The Python server previews static pages. Use Cloudflare Pages with a D1 binding to accept form submissions.
+Open `http://127.0.0.1:4178/`, `http://127.0.0.1:4178/gallery/`, or `http://127.0.0.1:4178/test/`. The Python server previews static pages. For form submissions, use one of the feedback backends below.
 
 To preview the full form with a local database, run from the repository root:
 
@@ -46,6 +46,8 @@ The custom domain, Plausible installation and D1 bindings live in the host accou
 [Pages Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/) · [Pages D1 bindings](https://developers.cloudflare.com/pages/functions/bindings/#d1-databases) · [Plausible custom events](https://plausible.io/docs/custom-event-goals)
 
 ## Review feedback
+
+[site.config.mjs](site.config.mjs) defines the install command and published release pinned by `/test/`. Keep the guide’s examples and source choices aligned with that release. The repository [tester guide](../docs/TESTER-GUIDE.md) also covers testing new adapters from source.
 
 To get a Discord notification for each saved submission, set `DISCORD_FEEDBACK_WEBHOOK_URL` as a sensitive Production environment variable on Vercel or an encrypted secret on Cloudflare Pages, then redeploy. The message includes all answers and any optional contact details, so configure the webhook for a channel restricted to the maintainers who review feedback. Submissions remain saved if Discord is unavailable.
 

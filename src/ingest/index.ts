@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import type { Adapter, ReadContext } from "./adapter.js";
 import { antigravityAdapter } from "./adapters/antigravity.js";
+import { copilotAdapter } from "./adapters/copilot.js";
 import { cursorAdapter } from "./adapters/cursor.js";
 import { jsonlAdapter, readJsonl } from "./adapters/jsonl.js";
+import { opencodeAdapter } from "./adapters/opencode.js";
 import type {
   Agent,
   IngestOptions,
@@ -31,6 +33,8 @@ const adapters: readonly Adapter[] = [
   jsonlAdapter("claude"),
   cursorAdapter,
   antigravityAdapter,
+  opencodeAdapter,
+  copilotAdapter,
 ];
 
 export function describeAgent(agent: Agent): string {

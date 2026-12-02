@@ -81,6 +81,27 @@ export function tool(name: unknown, command: unknown): Activity {
   return { kind: "tool" };
 }
 
+export function cliTool(name: unknown, command: unknown): Activity {
+  switch (name) {
+    case "edit":
+    case "write":
+    case "create":
+    case "multiedit":
+      return { kind: "edit" };
+    case "read":
+    case "view":
+      return { kind: "read" };
+    case "grep":
+    case "glob":
+      return { kind: "search" };
+    case "bash":
+    case "powershell":
+      return tool("Bash", command);
+    default:
+      return tool(name, command);
+  }
+}
+
 function classifyCodexCommand(command: string): Activity {
   const cmd = command.trimStart();
   if (

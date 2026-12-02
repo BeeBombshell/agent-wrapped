@@ -1,6 +1,6 @@
 # Architectural & Execution Decisions (`decisions.md`)
 
-This file logs all major architectural, tooling, product, and execution decisions for **Agent Wrapped**. Update it whenever a significant design choice, dependency, or scope trade-off is made.
+This file records architectural, tooling, and product decisions for Agent Wrapped. See [architecture.md](architecture.md) for the current implementation.
 
 ---
 
@@ -8,7 +8,7 @@ This file logs all major architectural, tooling, product, and execution decision
 - **Status:** Accepted
 - **Context:** `PLAN.md` §2 assumes TypeScript + Node CLI (`agent-wrapped`), React for card rendering, plain SVG for mascots, Vitest for unit tests, and Playwright for visual/export checks. The repo started with only `PLAN.md` and `DESIGN.md`.
 - **Decision:**
-  - Use **Node >= 22.12.0 + pnpm (`packageManager: pnpm@10.33.0`) + TypeScript** (ESM `"type": "module"`), matching Vite 8 / Vitest 5 minimum engine requirements.
+  - Use **Node >= 22.13.0 + pnpm (`packageManager: pnpm@10.33.0`) + TypeScript** (ESM `"type": "module"`). Node 22.13 enables the built-in SQLite API by default.
   - Use **React 19 + Vite 8** for the local card preview and `/gallery` app.
   - Use **Vitest** for unit/contract/property tests and **Biome** for linting + formatting.
   - Compile the CLI (`src/cli` + core pure modules) with `tsc -p tsconfig.build.json` (`NodeNext`) and build the frontend app with `vite build`.
@@ -34,7 +34,7 @@ This file logs all major architectural, tooling, product, and execution decision
 ## ADR-003: Local Font Assets for Deterministic Offline Export
 - **Status:** Accepted
 - **Context:** `DESIGN.md` §3 & §10 require `Bowlby One` and `JetBrains Mono` (500, 800) to be embedded as base64 `@font-face` rules before PNG capture so exports never depend on network requests.
-- **Decision:** Install `@fontsource/bowlby-one` and `@fontsource/jetbrains-mono` and copy the exact Latin `.woff2` subsets (`bowlby-one-latin-400-normal.woff2`, `jetbrains-mono-latin-500-normal.woff2`, `jetbrains-mono-latin-800-normal.woff2`, ~21 KB each) into `src/design/fonts/` with a typed manifest in `src/design/fonts.ts`.
+- **Decision:** Install `@fontsource/bowlby-one` and `@fontsource/jetbrains-mono` and copy the exact Latin `.woff2` subsets (`bowlby-one-latin-400-normal.woff2`, `jetbrains-mono-latin-500-normal.woff2`, `jetbrains-mono-latin-800-normal.woff2`, ~21 KB each) into `src/design/fonts/` with local font-face rules in `src/design/fonts.css`.
 - **Consequences:** Fonts load offline in local preview, test runners, and Phase 5 base64 SVG/PNG export while keeping total embedded font payload around 63 KB (well inside the 600 KB PNG budget).
 
 ---
@@ -70,9 +70,23 @@ This file logs all major architectural, tooling, product, and execution decision
   - **Phase 6 (Optional Reveal & Story):** Reduced-motion-safe reveal animation and optional multi-screen story flow (only after Phases 0–5 ship).
   - **Phase 7 (Privacy QA & Launch):** Canary-string audit on rendered DOM and stripped PNG metadata, zero-network Playwright assertion, user dogfooding, README screenshots.
 
+## ADR-007: Synthetic fixtures and reference artboards
+
+- Generate 13 labeled Codex-shaped JSONL fixtures with fixed UTC timestamps and fabricated data. Keep the generator and profile settings in source control and regenerate the output locally.
+- Keep the supplied white-backed PNGs as the Phase 3 design references. Phase 5 will capture the sticker only for the default 3× share PNG, with alpha 0 at every pixel outside the silhouette.
+
+## ADR-008: Initial Streaming Stats
+
+- Aggregate the CLI's JSONL stream directly. The reader retains a bounded window of native record IDs per file, and the accumulator retains counters, calendar days, and the latest activity window per provider session. Keep the existing array entry point for callers and tests.
+- Represent plan mode as an optional flag and allowlist hits as numeric metadata. Include a neutral activity event for recognized turn endings or assistant text so session duration can include an observed completion.
+- Use the host's local calendar for the target year, hours and days. Calculate elapsed time from epoch timestamps and streaks from calendar-date ordinals so transitions into or out of DST preserve consecutive days.
+- Ship the first CLI slice with session, prompt and recognizable tool-call metrics. Complete result-aware tool classification, change sizes, approvals and autonomous-run metrics before closing Phase 1.
+
+---
+
 ## ADR-009: Antigravity IDE Surface Support (Phase 1C)
 
-- **Status:** In progress (branch `feat/antigravity-ide-surface`)
+- **Status:** Merged. The standalone IDE import remains experimental. The observations below describe the original T3 Code work.
 - **Context:** The existing `antigravityAdapter` only handled CLI sessions (explicit `--logs antigravity=<path>` import, `source=17`, `trajectory_type=4`). IDE threads created in T3 Code / AGY IDE were silently excluded. PLAN.md Phase 1B requires a per-surface gate before IDE events are counted, and Phase 1C defers implementation until after Phase 4/5.
 
   **Gate results (observed 2026-11-30 on macOS, agy/T3 Code current release):**
@@ -100,17 +114,12 @@ This file logs all major architectural, tooling, product, and execution decision
   - The union-of-intervals hours and union-of-calendar-days logic in `/metrics` already handles multi-surface events via the `sessionId` hash (different DB → different `cascade_id` → different hash). No double-counting risk.
   - `surface` is optional on `NormalizedEvent` for backward compatibility with existing fixtures and golden-output tests.
   - The "detected, not included yet" notice from Phase 6 can be removed once this branch merges.
-  - **Remaining gate item:** hand-verify counts in a controlled IDE session against this adapter's output before the branch is merged to main.
+  - **Remaining gate item:** Compare the adapter output with hand-verified counts from controlled IDE sessions.
 
 ---
 
+## ADR-010: Local OpenCode and GitHub Copilot CLI history
 
-- Generate 13 labeled Codex-shaped JSONL fixtures with fixed UTC timestamps and fabricated data. Keep the generator and profile settings in source control and regenerate the output locally.
-- Keep the supplied white-backed PNGs as the Phase 3 design references. Phase 5 will capture the sticker only for the default 3× share PNG, with alpha 0 at every pixel outside the silhouette.
-
-## ADR-008: Initial Streaming Stats
-
-- Aggregate the CLI's JSONL stream directly. The reader retains a bounded window of native record IDs per file, and the accumulator retains counters, calendar days, and the latest activity window per provider session. Keep the existing array entry point for callers and tests.
-- Represent plan mode as an optional flag and allowlist hits as numeric metadata. Include a neutral activity event for recognized turn endings or assistant text so session duration can include an observed completion.
-- Use the host's local calendar for the target year, hours and days. Calculate elapsed time from epoch timestamps and streaks from calendar-date ordinals so transitions into or out of DST preserve consecutive days.
-- Ship the first CLI slice with session, prompt and recognizable tool-call metrics. Complete result-aware tool classification, change sizes, approvals and autonomous-run metrics before closing Phase 1.
+- **Status** Accepted for the repository build.
+- **Decision** Register `opencode` and `copilot` as local providers. Both use shared discovery, consent, prompt matching, event ordering, and metric coverage. OpenCode reuses the private SQLite snapshot reader and gives current message rows precedence where they overlap legacy rows. Copilot streams the local CLI's session-state JSONL.
+- **Scope** Explicit paths go through the same approval flow as discovered sources. GitHub Copilot support covers the local CLI event store. See the [source notes](docs/NOTES.md#14-opencode-and-github-copilot-cli) for supported layouts and tests.

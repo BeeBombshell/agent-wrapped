@@ -4,4 +4,4 @@ Run `pnpm fixtures:generate` to write 13 deterministic, Codex-shaped JSONL fixtu
 
 The profiles in `generate.ts` control session timing, prompt text, plan mode, tool calls, rejected commands, and subagent activity. The timestamps are UTC. Each fixture uses fabricated IDs and text, including a prompt privacy canary. The directory names identify the intended archetypes for Phase 2 tests.
 
-Phase 1 edge cases are constructed directly in the ingestion and metrics tests.
+Provider format, coverage, and ingestion edge cases are constructed in the [test suite](../tests/). The generated JSONL is for archetype scoring and preview checks.

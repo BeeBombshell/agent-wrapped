@@ -1,6 +1,6 @@
 # Project Notes (`NOTES.md`)
 
-Running engineering notes for **Agent Wrapped** (schema discoveries, `PLAN.md` vs `DESIGN.md` reconciliation, dependency log, and open questions).
+Engineering notes for Agent Wrapped, including historical observations, schema discoveries, and verification gaps. See the [architecture guide](../architecture.md) for the current data flow and the [CLI source table](../README.md#local-history-sources) for discovery paths.
 
 ---
 
@@ -25,7 +25,7 @@ Observed on macOS during Phase 0 discovery (key structures only; zero user text 
   - `turn_context`: `timestamp`, `ordinal`, `type`, `payload` (`turn_id`, `root_turn_id`, `approval_policy`, `collaboration_mode`, `effort`, `sandbox_policy`)
   - `token_usage_record` & `world_state`: token accounting and environment snapshots
 
-### Other Local Agents Detected on Machine (Deferred for v1.1+ Adapters)
+### Additional directories observed during Phase 0
 - `~/.cursor`
 - `~/.local/share/opencode` and `~/.config/opencode`
 - `~/.gemini`
@@ -33,7 +33,7 @@ Observed on macOS during Phase 0 discovery (key structures only; zero user text 
 
 ---
 
-## 2. `PLAN.md` vs `DESIGN.md` Reconciliation & Open Conflicts
+## 2. Original plan and design reconciliation
 
 Per `PLAN.md` §1.6, conflicts or gaps discovered before implementation are recorded here:
 
@@ -87,7 +87,7 @@ Per `PLAN.md` §5 ("No new dependency without a one-line reason in `NOTES.md`"):
 
 ---
 
-## 4. Open Questions for the Human (`PLAN.md` §7)
+## 4. Original open questions (`PLAN.md` §7)
 
 1. Which additional coding agents should be supported after the initial Codex CLI and Claude Code parsers?
 2. Availability and trademark check on **"Agent Wrapped"** before public release.
@@ -111,12 +111,12 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 - The Phase 1 CLI accepts untyped JSONL paths, opens detected history without first-run consent, and emits a JSON object without provider metadata. Phase 1B makes typed sources and consent explicit and adds coverage to the default JSON. A legacy JSON projection supports byte-level comparisons for Codex and Claude fixtures. The corrected union of session intervals can intentionally change old totals when sessions overlap.
 - The existing collector also assumes approximate per-session ordering and sums overlapping activity windows. Phase 1B orders and deduplicates input before collection and computes the union across all agents.
 - Phase 1 has no card scoring engine yet. Phase 1B exposes metric availability for Phase 2 to consume.
-- Node's built-in `node:sqlite` provides dependency-free SQLite reads and a disk-backed queue for unusually large streams. Node 22.13 is the first Node 22 release that enables it without `--experimental-sqlite`. The SQLite module loads only for the Cursor reader or when ordered events exceed the in-memory queue.
+- Node’s built-in `node:sqlite` provides dependency-free SQLite reads and a disk-backed queue for larger streams. Node 22.13 enables it without a flag. The module loads for a SQLite snapshot or when ordered events exceed the in-memory queue.
 
 - **Cursor desktop.** Verified macOS discovery at `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb`. The adapter checks file metadata around a copy of the database and any committed WAL, opens the snapshot read-only inside a private temporary directory, and walks only `composerData:*` and linked `bubbleId:*` entries in `cursorDiskKV`. It accepts ISO message timestamps with a timezone and reports missing or incomplete rows. Cursor plan state is currently unavailable. The parser mapping was checked against the observed storage schema and verified with controlled synthetic conversations and an approved live-install smoke test. Windows and Linux discovery still need verification.
 - **Coverage.** A window is a 30-minute-gap segment of one provider conversation with at least one dated event in the target year. Coverage compares observed windows against all dated windows plus missed inputs for the affected signal. A wholly undated conversation, unreadable source, or malformed JSONL record with unknown date contributes an additional coverage unit when it cannot be assigned to an existing window. The overall threshold is 70% across providers. Undated activity also appears in diagnostics. Session and calendar totals describe dated activity. Duration and peak-hour counts use windows with complete timing, prompt and tool metrics use windows that cover those respective signals, and the plan-first denominator includes only windows with an explicit initial mode or a recognized first planning tool. The CLI emits null approval, rejection, and revert rates in default JSON and preserves numeric zeros in legacy JSON.
-- **Antigravity CLI import.** The IDE 2.8.0 lists a generic workbench chat export whose compatibility with agent trajectories is unverified. The CLI's `conversations` command has no export subcommand, and `--output-format stream-json` emits durations without absolute timestamps. The importer reads explicit CLI root conversation SQLite databases through the same private snapshot reader as Cursor. It queries only `trajectory_meta` and `steps`, uses the cascade ID for identity and the recorded step creation timestamp for activity, and reads the payload only for user prompt counts. Tool names come from step metadata. Denied attempts count as generic activity. Tool activity whose classification is unknown lowers tool coverage. Command classification and plan state are unverified. Desktop and IDE history remain outside the verified scope.
-- **Antigravity release gate.** Four controlled macOS CLI sessions on 1.5.15 and 1.5.20 each submitted a known prompt against a temporary file. Each version recorded one five-step denied-edit session and one eight-step successful-edit session. All 26 expected steps matched by count, kind, and order, with 26 recorded timestamps inside the corresponding capture windows. The successful runs produced one read-before-edit and changed the file as requested. The denied runs left the file unchanged. Empty, locked, incomplete, and changed databases are covered by synthetic tests. The CLI database importer requires a typed path and per-agent consent.
+- **Antigravity CLI import.** The IDE 2.8.0 lists a generic workbench chat export whose compatibility with agent trajectories is unverified. The CLI's `conversations` command has no export subcommand, and `--output-format stream-json` emits durations without absolute timestamps. The original importer read explicit CLI conversation databases through the same private snapshot reader as Cursor. The CLI now also discovers the standard Antigravity CLI directory. It queries only `trajectory_meta` and `steps`, uses the cascade ID for identity and the recorded step creation timestamp for activity, and reads the payload only for user prompt counts. Tool names come from step metadata. Denied attempts count as generic activity. Tool activity whose classification is unknown lowers tool coverage. Command classification and plan state are unverified. Desktop and IDE history remain outside the verified scope.
+- **Antigravity release gate.** Four controlled macOS CLI sessions on 1.5.15 and 1.5.20 each submitted a known prompt against a temporary file. Each version recorded one five-step denied-edit session and one eight-step successful-edit session. All 26 expected steps matched by count, kind, and order, with 26 recorded timestamps inside the corresponding capture windows. The successful runs produced one read-before-edit and changed the file as requested. The denied runs left the file unchanged. Empty, locked, incomplete, and changed databases are covered by synthetic tests. This gate was run with an explicit typed path and saved consent. Current source selection also offers auto-discovered CLI history.
 - **Verification.** Golden JSON files were captured from the pre-refactor CLI. The combined fixture exercises duplicate copies, provider-scoped IDs, a shared active day, interval union, and privacy canaries. The built CLI verified all 100,000 events in a synthetic Codex stream in 2.58 seconds on the development Mac (about 87 MiB peak RSS).
 
 ## 7. Phase 2 Archetype Scoring
@@ -134,9 +134,9 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 
 ## 9. Phase 4 Local Card Preview
 
-- The default CLI command uses the same source selection, consent, and metrics as `stats --json`. It prints a per-run URL and serves the built UI and its local fonts on loopback. The preview embeds only the formatted card model and an empty-history flag. The approved card artboards and gallery remain the visual reference. The browser suite saves desktop and narrow preview screenshots under `test-results/`.
+- The default CLI command uses the same source selection, consent, and metrics as `stats --json`. It prints a per-run URL and serves the built UI and its local fonts on loopback. The current preview bootstraps a placeholder or completed card and can fetch the completed data on loopback. It receives the formatted card model, summary, and source coverage label. The approved card artboards and gallery remain the visual reference. The browser suite saves desktop and narrow preview screenshots under `test-results/`.
 - Counts use fixed English notation with compact units when necessary. The copy tables prefer covered nonzero stats and retain a meaningful midnight peak. A covered zero can fill a row when there are too few alternatives. Missing coverage uses a dash. The optional CLI handle is capped at 20 Unicode code points.
-- Phase 6 adds a notice when the default discovery finds Antigravity IDE history. The preview reads only supported sources with approval.
+- The preview labels sources that contributed activity and sources excluded at consent. Review the JSON report for per-metric coverage and input loss.
 
 ## 10. Phase 5 PNG Export
 
@@ -153,9 +153,9 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 ## 12. Phase 7 Privacy and QA
 
 - The export pipeline keeps only the PNG chunks needed to decode the canvas pixels, including transparency. It strips metadata before handing the image to the download or clipboard action.
-- The preview tests inspect exported PNG chunk types for all 13 archetypes. A combined fixture verifies that all four adapters contributed and checks the page, preview responses, and both download variants for planted prompt, path, URL, email, repo name, native ID, and token strings. The SQLite fixtures also carry account tokens in unrelated tables. The test injects a PNG text chunk to exercise the metadata removal and verifies that the browser makes no requests outside the preview’s loopback origin.
+- The preview tests inspect exported PNG chunk types for all 13 archetypes. A combined fixture verifies that Codex, Claude, Cursor, and Antigravity contributed and checks the page, preview responses, and both download variants for planted prompt, path, URL, email, repo name, native ID, and token strings. The SQLite fixtures also carry account tokens in unrelated tables. The test injects a PNG text chunk to exercise the metadata removal and verifies that the browser makes no requests outside the preview’s loopback origin.
 
-## 12. Phase 1C: Antigravity IDE Surface (branch `feat/antigravity-ide-surface`)
+## 13. Phase 1C: Antigravity IDE surfaces
 
 **Gate results (observed 2026-11-30, macOS, T3 Code / AGY IDE current release):**
 
@@ -165,7 +165,7 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 - **Schema:** Identical to the CLI schema (`trajectory_meta` + `steps`, same column names). `source=17`, `trajectory_type=4` — same values as CLI. Surface is determined by the discovery path, not by any field in the DB.
 - **New step type:** `step_type=101` (not observed in CLI). Has a valid `createdAt` Timestamp in `metadata.field1`; `metadata.field3=5` suggests subagent/delegation. No tool name or prompt text is extracted. Retained as `kind: 'activity'`.
 - **Timestamp coverage:** 100% across 3 IDE conversation DBs (34/34, 44/44, 108/108 qualifying steps).
-- **Gate verdict:** ✅ Schema and timestamp coverage pass. Counts-within-5% gate requires a hand-verified controlled session before merging to main.
+- **Gate verdict:** ✅ Schema and timestamp coverage pass. Controlled count comparisons remain open.
 
 **Implementation notes:**
 - `surface?: 'cli' | 'ide'` added to `NormalizedEvent`. Undefined means CLI for legacy events.
@@ -174,8 +174,14 @@ The built CLI processed 100,000 synthetic Codex prompt records from one session 
 - `IDE_ACTIVITY = 101` included in the step filter as generic `'activity'`.
 - No breaking change to CLI explicit import behavior.
 
-The default report uses separate `antigravity-cli` and `antigravity-ide` provider keys. Consent remains per agent. When an explicitly imported copy overlaps the same conversation discovered in T3 Code, shared step identities are deduplicated. T3 prompt counts use the submitted request inside the known wrapper and exclude injected instructions, runtime metadata, and assistant citations.
+The default report uses separate `antigravity-cli` and `antigravity-ide` provider keys. The current CLI saves consent independently for the CLI, T3 Code, and standalone IDE provider keys. When an explicitly imported copy overlaps the same conversation discovered in T3 Code, shared step identities are deduplicated. T3 prompt counts use the submitted request inside the known wrapper and exclude injected instructions, runtime metadata, and assistant citations.
 
-A standalone macOS audit found 218 root databases in `~/.gemini/antigravity/conversations`. All 35,041 steps carried a structurally valid creation timestamp. The metadata reports source 1 in 209 databases and source 22 in nine. The experimental importer accepts those source IDs and reports `antigravity-standalone-ide` separately. It uses recognized prompt, response, and tool records for timing and flags incomplete tool coverage when other step types are present. A local run included all 218 conversations. Controlled comparisons against expected prompt, tool, and edit counts across two standalone IDE versions remain open.
+The experimental standalone import uses `antigravity-standalone-ide`. A standalone macOS audit found 218 root databases in `~/.gemini/antigravity/conversations`. All 35,041 steps carried a structurally valid creation timestamp. The metadata reports source 1 in 209 databases and source 22 in nine. The experimental importer accepts those source IDs and reports `antigravity-standalone-ide` separately. It uses recognized prompt, response, and tool records for timing and flags incomplete tool coverage when other step types are present. A local run included all 218 conversations. Controlled comparisons against expected prompt, tool, and edit counts across two standalone IDE versions remain open.
 
 The command line offers the standard CLI and standalone directories in the source menu alongside T3 Code's discovered directories. Saved choices use separate provider keys for the three surfaces. An older Antigravity approval still applies to T3 Code discovery and explicit imports. It does not automatically include the newly discovered CLI and standalone IDE directories.
+
+## 14. OpenCode and GitHub Copilot CLI
+
+- **OpenCode.** Discovery checks the OpenCode data directory under `XDG_DATA_HOME` or `~/.local/share`. `OPENCODE_DB` overrides the filename or supplies an absolute path. The adapter reads a private SQLite snapshot. It supports legacy `message` and `part` tables and current `session_message` with optional `session_part`. When an ID exists in both layouts, the current row wins and other legacy rows still contribute. Recognized user text uses the shared prompt matcher. Assistant and tool timestamps contribute to elapsed activity.
+- **GitHub Copilot CLI.** Discovery scans the `session-state` directory under `COPILOT_HOME` or `~/.copilot`. The reader handles timestamped user messages, assistant activity, and tool execution from session event logs. Tool starts are classified once per call ID when present, and completion events contribute timing. Coverage is limited to this local CLI format.
+- **Checks.** The [adapter tests](../tests/local-providers.test.ts) cover discovery, duplicate imports, mixed OpenCode layouts, unreadable inputs, and canaries in session IDs and content. See the [source table](../README.md#local-history-sources) for explicit imports and the [tester guide](TESTER-GUIDE.md#test-opencode-or-github-copilot-cli-from-source) for source-checkout testing.

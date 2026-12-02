@@ -1,6 +1,6 @@
 import type { PhraseKey } from "../metrics/types.js";
 
-export const AGENTS = ["codex", "claude", "cursor", "antigravity"] as const;
+export const AGENTS = ["codex", "claude", "cursor", "antigravity", "opencode", "copilot"] as const;
 export type Agent = (typeof AGENTS)[number];
 export type Provider = Exclude<Agent, "antigravity"> | `antigravity-${Surface}`;
 
