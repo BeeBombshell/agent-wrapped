@@ -5,12 +5,12 @@ Agent Wrapped reads the coding-agent history you approve on your computer and tu
 ## Before you start
 
 - Use a computer with Node.js 22.13 or newer, a terminal, and a web browser. Run `node --version` if you're unsure which version you have.
-- Use local history from 2026. Version `0.2.1` covers Codex CLI, Claude Code, Cursor desktop on macOS, Antigravity, OpenCode, and GitHub Copilot. VS Code Agent Host import is experimental and requires a compatible local event store.
+- Use local history from 2026. Version `0.2.2` covers Codex CLI, Claude Code, Cursor desktop on macOS, Antigravity, OpenCode, and GitHub Copilot. VS Code Agent Host import is experimental and requires a compatible local event store.
 - Run the command and open the card on the same computer. The card preview runs locally. The feedback form receives the answers you submit.
 - If you received a candidate tarball, replace the npm command in step 1 with this command and use the full path to your copy of the tarball.
 
   ```sh
-  npm exec --yes --package=/path/to/beebombshell-agent-wrapped-0.2.1.tgz -- agent-wrapped --year 2026 --choose-sources
+  npm exec --yes --package=/path/to/beebombshell-agent-wrapped-0.2.2.tgz -- agent-wrapped --year 2026 --choose-sources
   ```
 
 ## Test checklist
@@ -18,7 +18,7 @@ Agent Wrapped reads the coding-agent history you approve on your computer and tu
 1. Run this in an interactive terminal. If npm asks to install the package, accept.
 
    ```sh
-   npx @beebombshell/agent-wrapped@0.2.1 --year 2026 --choose-sources
+   npx @beebombshell/agent-wrapped@0.2.2 --year 2026 --choose-sources
    ```
 
 2. **Check source selection.** Look for the agents you expect. Enter their numbers, such as `1,3`, to approve them. If you use multiple agents, select two you expect to have activity this year. You can choose `none` if you prefer to try the preview without using your history.
@@ -32,8 +32,8 @@ Agent Wrapped reads the coding-agent history you approve on your computer and tu
 Run one of these in an interactive terminal. Use a year with local activity.
 
 ```sh
-npx @beebombshell/agent-wrapped@0.2.1 --year 2026 --agent opencode --choose-sources
-npx @beebombshell/agent-wrapped@0.2.1 --year 2026 --agent copilot --choose-sources
+npx @beebombshell/agent-wrapped@0.2.2 --year 2026 --agent opencode --choose-sources
+npx @beebombshell/agent-wrapped@0.2.2 --year 2026 --agent copilot --choose-sources
 ```
 
 If nothing is detected, see the [discovery paths and explicit import examples](../README.md#local-history-sources). To inspect JSON, add `stats --json` before the flags. Check the provider list and coverage alongside the counts. Mention the app or CLI version and whether you used auto-discovery or a supplied path.

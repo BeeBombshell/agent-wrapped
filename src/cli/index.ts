@@ -51,6 +51,7 @@ Advanced source and report options:
   --approve-agent <name>   Remember permission to read an agent locally (repeatable)
   --deny-agent <name>      Remember a decision to deny access (repeatable)
   --legacy-json            Use the Phase 1 JSON schema and counting rules for stats
+  --archetypes             Include archetype rankings in stats --json
 
 Supported local histories:
 ${AGENTS.map((agent) => `  ${agent === "antigravity" ? "Antigravity" : SOURCE_LABELS[agent]} (--agent ${agent})`).join("\n")}
@@ -87,6 +88,7 @@ async function main(): Promise<void> {
       "approve-agent": { type: "string", multiple: true },
       "deny-agent": { type: "string", multiple: true },
       "legacy-json": { type: "boolean" },
+      archetypes: { type: "boolean" },
     },
   });
 
@@ -102,6 +104,9 @@ async function main(): Promise<void> {
   const preview = positionals.length === 0 && !values.json && !values["legacy-json"];
   if ((!stats && !preview) || (stats && (values.handle !== undefined || values["no-handle"]))) {
     throw new UsageError("Run agent-wrapped --help for usage.");
+  }
+  if (values.archetypes && (!stats || values["legacy-json"])) {
+    throw new UsageError("--archetypes requires stats --json without --legacy-json.");
   }
   if (values.handle !== undefined && values["no-handle"]) {
     throw new UsageError("Choose either --handle or --no-handle.");
@@ -221,13 +226,29 @@ async function main(): Promise<void> {
   }
 
   const metrics = await computeStreamingMetrics(events, year);
+  const result = values.archetypes ? selectArchetype(metrics) : undefined;
+  const { scoringSamples, ...report } = metrics;
   console.log(
     JSON.stringify(
       {
-        ...metrics,
+        ...report,
         acceptRate: null,
         rejectRate: null,
         revertRate: null,
+        ...(result && {
+          archetypes: {
+            scoringSamples,
+            winner: result.card.archetype,
+            runnerUp:
+              result.card.archetype === "hatchling"
+                ? null
+                : (result.ranking.find(
+                    ({ id, eligible }) => eligible && id !== result.card.archetype,
+                  )?.id ?? null),
+            closeMatch: result.closeMatch,
+            ranking: result.ranking,
+          },
+        }),
       },
       null,
       2,

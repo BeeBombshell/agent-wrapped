@@ -24,62 +24,73 @@ function perSession(
   weight: number,
   full: number,
   count: ScoreSignal["value"],
+  sample?: "codexToolSessions",
 ): ScoreSignal {
   return {
     metric,
     weight,
-    requires: ["sessions"],
-    value: (metrics) => unit(count(metrics) / Math.max(1, metrics.sessions) / full),
+    requires: sample ? [] : ["sessions"],
+    value: (metrics) =>
+      unit(
+        count(metrics) /
+          Math.max(1, (sample && metrics.scoringSamples?.[sample]) ?? metrics.sessions) /
+          full,
+      ),
   };
 }
 
 export const HATCHLING_SESSION_LIMIT = 10;
-export const TIE_MARGIN = 0.05;
+const MIN_SCORING_SAMPLE = 3;
+// This is a scoring target. The metrics layer caps the influence of each edit separately.
+const FULL_REFACTORER_NET_REMOVAL_PER_EDIT = 4;
 
-/** Fixed priority within TIE_MARGIN of the highest score. */
-export const ARCHETYPE_PRIORITY = [
-  "night-owl",
-  "architect",
-  "skeptic",
-  "delegator",
-  "streaker",
-  "refactorer",
-  "detective",
-  "yak-shaver",
-  "surgeon",
-  "diplomat",
-  "speedrunner",
-  "vibe-coder",
-] as const satisfies readonly Exclude<ArchetypeId, "hatchling">[];
+export function hasDefiningEvidence(
+  id: Exclude<ArchetypeId, "hatchling">,
+  drivers: ReadonlySet<MetricKey>,
+  metrics: Metrics,
+): boolean {
+  switch (id) {
+    case "night-owl":
+      return (
+        drivers.has("lateDayRate") && metrics.lateDayRate * metrics.activeDays >= 2 - Number.EPSILON
+      );
+    case "architect":
+      return drivers.has("plannedFirstRate");
+    case "detective":
+      return drivers.has("readsBeforeEdit");
+    case "speedrunner":
+      return (
+        drivers.has("shortProductiveSessionRate") &&
+        (metrics.scoringSamples?.shortProductiveSessions ?? 0) >= MIN_SCORING_SAMPLE
+      );
+    case "surgeon":
+      return (
+        drivers.has("avgDiffLines") &&
+        (metrics.scoringSamples?.measuredEdits ?? 0) >= MIN_SCORING_SAMPLE
+      );
+    case "refactorer":
+      return (
+        drivers.has("netLines") &&
+        (metrics.scoringSamples?.netRemovingEdits ?? 0) >= MIN_SCORING_SAMPLE
+      );
+    case "streaker":
+      return drivers.has("longestStreakDays");
+    default:
+      return drivers.size > 0;
+  }
+}
 
-export const ARCHETYPE_SCORES = {
-  "night-owl": [
-    {
-      metric: "peakHour",
-      weight: 0.65,
-      value: (m) => unit(1 - Math.min(Math.abs(m.peakHour - 2), 24 - Math.abs(m.peakHour - 2)) / 4),
-    },
-    perSession("afterMidnightCommits", 0.35, 0.35, (m) => m.afterMidnightCommits),
-  ],
+export const ARCHETYPE_SCORES: Record<Exclude<ArchetypeId, "hatchling">, readonly ScoreSignal[]> = {
+  "night-owl": [range("lateDayRate", 1, 0.1, 0.8)],
   speedrunner: [
+    range("shortProductiveSessionRate", 0.8, 0.25, 0.85),
     {
       metric: "avgPromptWords",
-      weight: 0.45,
+      weight: 0.2,
       value: (m) => (m.avgPromptWords > 0 ? unit((12 - m.avgPromptWords) / 10) : 0),
     },
-    {
-      metric: "longestSessionMin",
-      weight: 0.3,
-      value: (m) => (m.longestSessionMin > 0 ? unit((12 - m.longestSessionMin) / 11) : 0),
-    },
-    range("acceptRate", 0.15, 0.75, 1),
-    perSession("phrases", 0.1, 1, (m) => m.phrases.continue),
   ],
-  skeptic: [
-    range("rejectRate", 0.45, 0.05, 0.5),
-    perSession("phrases", 0.35, 0.9, (m) => m.phrases.areYouSure),
-    perSession("phrases", 0.2, 0.9, (m) => m.phrases.why),
-  ],
+  skeptic: [range("verificationPromptRate", 1, 0.05, 0.8)],
   architect: [
     range("plannedFirstRate", 0.85, 0.15, 0.85),
     perSession("testRuns", 0.15, 2, (m) => m.testRuns),
@@ -98,8 +109,8 @@ export const ARCHETYPE_SCORES = {
     range("revertRate", 0.15, 0.15, 0),
   ],
   delegator: [
-    range("longestAutoRunMin", 0.6, 8, 24),
-    perSession("subagentsSpawned", 0.3, 2, (m) => m.subagentsSpawned),
+    range("longestAutoRunMin", 0.6, 8, 21),
+    perSession("subagentsSpawned", 0.3, 2, (m) => m.subagentsSpawned, "codexToolSessions"),
     {
       metric: "interruptionsPerRun",
       weight: 0.1,
@@ -107,17 +118,27 @@ export const ARCHETYPE_SCORES = {
       value: (m) => (m.longestAutoRunMin >= 8 ? unit((3 - m.interruptionsPerRun) / 3) : 0),
     },
   ],
-  streaker: [range("longestStreakDays", 0.85, 3, 24), range("activeDays", 0.15, 10, 90)],
+  streaker: [range("longestStreakDays", 0.85, 3, 28), range("activeDays", 0.15, 10, 90)],
   diplomat: [
-    perSession("phrases", 0.5, 2, (m) => m.phrases.please),
-    perSession("phrases", 0.35, 1, (m) => m.phrases.thanks),
-    perSession("phrases", 0.15, 1, (m) => m.phrases.sorry),
+    range("courtesyPromptRate", 0.8, 0.05, 0.85),
+    range("gratitudePromptRate", 0.2, 0, 0.5),
   ],
   detective: [
-    range("readsBeforeEdit", 0.9, 0, 2),
+    range("readsBeforeEdit", 0.9, 0, 2.4),
     perSession("testRuns", 0.1, 1, (m) => m.testRuns),
   ],
-  refactorer: [perSession("netLines", 1, 8, (m) => -m.netLines)],
-  "vibe-coder": [range("avgPromptWords", 0.9, 15, 42), range("acceptRate", 0.1, 0.75, 1)],
-  "yak-shaver": [range("topicSwitchesPerRun", 1, 0, 3)],
-} satisfies Record<Exclude<ArchetypeId, "hatchling">, readonly ScoreSignal[]>;
+  refactorer: [
+    {
+      metric: "netLines",
+      weight: 1,
+      value: (m) =>
+        unit(
+          (m.scoringSamples?.boundedNetRemoval ?? 0) /
+            Math.max(1, m.scoringSamples?.measuredEdits ?? 0) /
+            FULL_REFACTORER_NET_REMOVAL_PER_EDIT,
+        ),
+    },
+  ],
+  "vibe-coder": [range("avgPromptWords", 0.9, 15, 48), range("acceptRate", 0.1, 0.75, 1)],
+  "yak-shaver": [range("topicSwitchesPerRun", 1, 0, 2.75)],
+};

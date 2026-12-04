@@ -126,6 +126,7 @@ describe("Phase 1B", () => {
       `cursor=${duplicateCursor}`,
     ];
     const { stdout, stderr } = await stats(
+      "--archetypes",
       "--approve-agent",
       "codex",
       "--approve-agent",
@@ -147,6 +148,20 @@ describe("Phase 1B", () => {
       testRuns: 1,
       readsBeforeEdit: 1,
       phrases: { please: 1, thanks: 1, why: 1 },
+      archetypes: {
+        winner: "hatchling",
+        runnerUp: null,
+        ranking: expect.arrayContaining([
+          expect.objectContaining({
+            id: "architect",
+            eligible: false,
+            score: 0,
+            availableWeight: 0.15,
+            missingMetrics: ["plannedFirstRate"],
+            drivers: ["testRuns"],
+          }),
+        ]),
+      },
       coverage: {
         avgPromptWords: { codex: 1, claude: 1, cursor: 1 },
         plannedFirstRate: { codex: 1, claude: 1, cursor: 0 },

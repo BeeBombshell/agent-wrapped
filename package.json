@@ -1,6 +1,6 @@
 {
   "name": "@beebombshell/agent-wrapped",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": false,
   "license": "MIT",
   "description": "Local-first CLI that turns your coding-agent history into a shareable die-cut archetype card.",

@@ -5,7 +5,7 @@ import { ARCHETYPE_IDS, type ArchetypeId } from "../src/archetypes/types.js";
 
 const profiles = {
   "night-owl": { hour: 2, commands: ["git commit -m synthetic"] },
-  speedrunner: { prompt: "Fix it", minutes: 1, commands: ["git status"] },
+  speedrunner: { prompt: "Fix it", minutes: 1, commands: ["pnpm test"] },
   skeptic: { prompt: "Are you sure? Why? Please check again.", rejects: 4 },
   architect: {
     plan: true,

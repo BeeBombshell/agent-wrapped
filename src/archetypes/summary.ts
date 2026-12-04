@@ -1,4 +1,5 @@
 import type { MetricKey, Metrics } from "../metrics/types.js";
+import { HATCHLING_SESSION_LIMIT } from "./config.js";
 import type { ArchetypeId } from "./types.js";
 
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
@@ -96,6 +97,9 @@ const fallback: Record<ArchetypeId, string> = {
 
 export function summarizeArchetype(archetype: ArchetypeId, metrics: Metrics): string {
   if (!metrics.sessions) return `No approved history found for ${metrics.year}.`;
+  if (archetype === "hatchling" && metrics.sessions >= HATCHLING_SESSION_LIMIT) {
+    return "Your history had too little evidence to pick a more specific archetype.";
+  }
   const [required, format] = summaries[archetype];
   if (required.every((metric) => !metrics.unavailable.includes(metric))) return format(metrics);
   return `${quantity(metrics.sessions, "session")} across ${quantity(metrics.activeDays, "day")}. ${fallback[archetype]}`;

@@ -1,5 +1,11 @@
 import type { CaptureGap, IngestReport, NormalizedEvent, Provider } from "../ingest/types.js";
-import { ALLOWLISTED_PHRASES, type MetricKey, type Metrics, type MetricValues } from "./types.js";
+import {
+  ALLOWLISTED_PHRASES,
+  type MetricKey,
+  type Metrics,
+  type MetricValues,
+  PER_EDIT_NET_REMOVAL_LIMIT,
+} from "./types.js";
 
 export { ALLOWLISTED_PHRASES, type MetricKey, type Metrics, type PhraseKey } from "./types.js";
 
@@ -20,6 +26,10 @@ const SIGNALS = {
   hours: "timing",
   longestSessionMin: "timing",
   peakHour: "timing",
+  lateDayRate: "timing",
+  gratitudePromptRate: "prompts",
+  courtesyPromptRate: "prompts",
+  verificationPromptRate: "prompts",
   afterMidnightCommits: "tools",
   activeDays: "activity",
   longestStreakDays: "activity",
@@ -33,6 +43,7 @@ const SIGNALS = {
   testRuns: "tools",
   plannedFirstRate: "plan",
   longestAutoRunMin: "autonomy",
+  shortProductiveSessionRate: "autonomy",
   interruptionsPerRun: "autonomy",
   subagentsSpawned: "codexTools",
   readsBeforeEdit: "tools",
@@ -48,9 +59,14 @@ export function createEmptyMetrics(year = new Date().getFullYear()): Metrics {
     year,
     sessions: 0,
     conversations: 0,
+    shortProductiveSessionRate: 0,
     hours: 0,
     longestSessionMin: 0,
     peakHour: 0,
+    lateDayRate: 0,
+    gratitudePromptRate: 0,
+    courtesyPromptRate: 0,
+    verificationPromptRate: 0,
     afterMidnightCommits: 0,
     activeDays: 0,
     longestStreakDays: 0,
@@ -98,7 +114,12 @@ interface ActiveSession {
   edits: number;
   readsBeforeEdit: number;
   tests: number;
+  late: boolean;
+  gratitude: number;
+  courtesy: number;
+  verification: number;
   midnightCommits: number;
+  commits: number;
   prompts: number;
   words: number;
   phrases: Partial<Metrics["phrases"]>;
@@ -106,6 +127,8 @@ interface ActiveSession {
   linesRemoved: number;
   editedFiles: number;
   measuredEdits: number;
+  netRemovingEdits: number;
+  boundedNetRemoval: number;
   subagentsSpawned: number;
   topicSwitches: number;
   toolRun?: { first: number; last: number };
@@ -130,7 +153,29 @@ function createMetricsAccumulator(year: number, legacy = false) {
   const metrics = createEmptyMetrics(year);
   const sessions = new Map<string, ActiveSession>();
   const providerCounts = new Map<Provider, Record<Signal, number>>();
+  const providerDiffs = new Map<
+    Provider,
+    {
+      windows: number;
+      edits: number;
+      netRemovingEdits: number;
+      boundedNetRemoval: number;
+      added: number;
+      removed: number;
+      files: number;
+    }
+  >();
   const days = new Set<number>();
+  const lateDays = new Set<number>();
+  const sessionsByDay = new Map<number, number>();
+  const evidence: NonNullable<NonNullable<Metrics["scoringSamples"]>["sessionEvidence"]> = {};
+  function observe(id: keyof typeof evidence, observable: boolean, supports: boolean) {
+    if (!observable) return;
+    const sample = evidence[id] ?? { observed: 0, supporting: 0 };
+    evidence[id] = sample;
+    sample.observed++;
+    if (supports) sample.supporting++;
+  }
   const hours = Array.from({ length: 24 }, () => 0);
   const intervals: [number, number][] = [];
   let promptCount = 0;
@@ -138,9 +183,9 @@ function createMetricsAccumulator(year: number, legacy = false) {
   let plannedSessions = 0;
   let edits = 0;
   let readsBeforeEdit = 0;
-  let measuredEdits = 0;
   let toolRuns = 0;
   let topicSwitches = 0;
+  let shortProductiveSessions = 0;
 
   function endToolRun(session: ActiveSession, interrupted: boolean): void {
     if (!session.toolRun) return;
@@ -166,17 +211,21 @@ function createMetricsAccumulator(year: number, legacy = false) {
       metrics.interruptionsPerRun += session.interruptions;
       toolRuns += session.toolRuns;
     }
-    if (provider !== "codex") return;
-
-    counts.codexTools += 1;
-    metrics.subagentsSpawned += session.subagentsSpawned;
+    if (provider === "codex") {
+      counts.codexTools += 1;
+      metrics.subagentsSpawned += session.subagentsSpawned;
+    }
+    const diff = providerDiffs.get(provider);
+    if (!diff || (provider === "claude" && session.edits === 0)) return;
     if (session.measuredEdits !== session.edits) return;
 
     counts.diff += 1;
-    measuredEdits += session.measuredEdits;
-    metrics.avgDiffLines += session.linesAdded + session.linesRemoved;
-    metrics.netLines += session.linesAdded - session.linesRemoved;
-    metrics.filesPerChange += session.editedFiles;
+    diff.edits += session.measuredEdits;
+    diff.netRemovingEdits += session.netRemovingEdits;
+    diff.boundedNetRemoval += session.boundedNetRemoval;
+    diff.added += session.linesAdded;
+    diff.removed += session.linesRemoved;
+    diff.files += session.editedFiles;
   }
 
   function closeSession(session: ActiveSession): void {
@@ -202,6 +251,29 @@ function createMetricsAccumulator(year: number, legacy = false) {
     if ((legacy || observesPlan) && plan === true) plannedSessions += 1;
 
     const elapsed = last - first;
+    if (!legacy && (provider === "codex" || (provider === "claude" && session.edits > 0))) {
+      const diff = providerDiffs.get(provider) ?? {
+        windows: 0,
+        edits: 0,
+        netRemovingEdits: 0,
+        boundedNetRemoval: 0,
+        added: 0,
+        removed: 0,
+        files: 0,
+      };
+      diff.windows += 1;
+      providerDiffs.set(provider, diff);
+    }
+    const quick =
+      !gaps.size &&
+      elapsed > 0 &&
+      elapsed <= 5 * MINUTE &&
+      session.words > 0 &&
+      session.words <= 12 * session.prompts &&
+      (session.edits > 0 || session.tests > 0 || session.commits > 0);
+    if (quick) {
+      shortProductiveSessions += 1;
+    }
     if (legacy) metrics.hours += elapsed;
     else if (elapsed > 0 && !gaps.has("timing")) intervals.push([first, last]);
     if (legacy || !gaps.has("timing")) {
@@ -219,7 +291,40 @@ function createMetricsAccumulator(year: number, legacy = false) {
       edits += session.edits;
       readsBeforeEdit += session.readsBeforeEdit;
     }
-    if (!legacy) collectScoringSignals(session, counts);
+    if (!legacy) {
+      collectScoringSignals(session, counts);
+      const prompts = !gaps.has("prompts") && session.prompts > 0;
+      const tools = !gaps.has("tools");
+      const measured =
+        tools && session.measuredEdits > 0 && session.measuredEdits === session.edits;
+      observe("night-owl", !gaps.has("timing"), session.late);
+      observe("speedrunner", !gaps.size, quick);
+      observe("architect", observesPlan, plan === true);
+      observe("detective", tools && session.edits > 0, session.readsBeforeEdit > 0);
+      observe(
+        "surgeon",
+        measured,
+        session.linesAdded + session.linesRemoved < 36 * session.measuredEdits,
+      );
+      observe("refactorer", measured, session.boundedNetRemoval > 0);
+      observe(
+        "delegator",
+        !gaps.size,
+        session.longestToolRun >= 8 * MINUTE || session.subagentsSpawned > 0,
+      );
+      observe("diplomat", prompts, session.courtesy > 0);
+      observe("skeptic", prompts, session.verification > 0);
+      observe("vibe-coder", prompts, session.words > 15 * session.prompts);
+      observe("yak-shaver", prompts, session.topicSwitches > 0);
+      const start = new Date(first);
+      const day = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate()) / DAY;
+      sessionsByDay.set(day, (sessionsByDay.get(day) ?? 0) + 1);
+      if (prompts) {
+        metrics.gratitudePromptRate += session.gratitude;
+        metrics.courtesyPromptRate += session.courtesy;
+        metrics.verificationPromptRate += session.verification;
+      }
+    }
   }
 
   function add(event: NormalizedEvent): void {
@@ -250,7 +355,12 @@ function createMetricsAccumulator(year: number, legacy = false) {
         edits: 0,
         readsBeforeEdit: 0,
         tests: 0,
+        late: false,
+        gratitude: 0,
+        courtesy: 0,
+        verification: 0,
         midnightCommits: 0,
+        commits: 0,
         prompts: 0,
         words: 0,
         phrases: {},
@@ -258,6 +368,8 @@ function createMetricsAccumulator(year: number, legacy = false) {
         linesRemoved: 0,
         editedFiles: 0,
         measuredEdits: 0,
+        netRemovingEdits: 0,
+        boundedNetRemoval: 0,
         subagentsSpawned: 0,
         topicSwitches: 0,
         longestToolRun: 0,
@@ -267,6 +379,10 @@ function createMetricsAccumulator(year: number, legacy = false) {
       };
       sessions.set(key, session);
       metrics.sessions += 1;
+    }
+    if (hour < 5 && !event.captureGaps?.includes("timing")) {
+      session.late = true;
+      lateDays.add(Date.UTC(year, local.getMonth(), local.getDate()) / DAY);
     }
     session.first = Math.min(session.first, event.ts);
     session.last = Math.max(session.last, event.ts);
@@ -286,6 +402,10 @@ function createMetricsAccumulator(year: number, legacy = false) {
       }
       session.firstPromptSeen = true;
       session.prompts += 1;
+      const hits = event.meta?.phraseHits;
+      if (event.meta?.gratitude || hits?.thanks) session.gratitude++;
+      if (event.meta?.courtesy || hits?.please || hits?.thanks || hits?.sorry) session.courtesy++;
+      if (event.meta?.verification || hits?.why || hits?.areYouSure) session.verification++;
       session.words += event.meta?.words ?? 0;
       for (const key of ALLOWLISTED_PHRASES) {
         const hits = event.meta?.phraseHits?.[key];
@@ -303,12 +423,21 @@ function createMetricsAccumulator(year: number, legacy = false) {
     if (!session.firstToolSeen && event.meta?.planMode === true) session.plan = true;
     session.firstToolSeen = true;
     if (event.kind === "test") session.tests += 1;
-    if (event.kind === "commit" && hour < 5) session.midnightCommits += 1;
+    if (event.kind === "commit") {
+      session.commits += 1;
+      if (hour < 5) session.midnightCommits += 1;
+    }
     if (event.kind === "read") session.reads += 1;
     if (event.kind === "edit") {
       const { linesAdded, linesRemoved, files } = event.meta ?? {};
       if (linesAdded !== undefined && linesRemoved !== undefined && files !== undefined) {
         session.measuredEdits += 1;
+        const netRemoval = linesRemoved - linesAdded;
+        if (netRemoval > 0) session.netRemovingEdits += 1;
+        session.boundedNetRemoval += Math.max(
+          -PER_EDIT_NET_REMOVAL_LIMIT,
+          Math.min(PER_EDIT_NET_REMOVAL_LIMIT, netRemoval),
+        );
         session.linesAdded += linesAdded;
         session.linesRemoved += linesRemoved;
         session.editedFiles += files;
@@ -350,18 +479,42 @@ function createMetricsAccumulator(year: number, legacy = false) {
       if (signal === "codexTools" || signal === "diff") return missing?.tools ?? 0;
       return Math.max(missing?.timing ?? 0, missing?.prompts ?? 0, missing?.tools ?? 0);
     };
+    const coveredDiffs = [...providerDiffs].filter(
+      ([provider, diff]) =>
+        (providerCounts.get(provider)?.diff ?? 0) / (diff.windows + missingFor(provider, "diff")) >=
+        COVERAGE_THRESHOLD,
+    );
+    const measuredEdits = coveredDiffs.reduce((total, [, diff]) => total + diff.edits, 0);
     metrics.unavailable = METRIC_KEYS.filter((key) => {
       const signal = SIGNALS[key];
       let denominator = 0;
       for (const provider of assessedProviders) {
         const counts = providerCounts.get(provider);
-        const total = (counts?.activity ?? 0) + missingFor(provider, signal);
-        denominator += total;
-        if (total) metrics.coverage[key][provider] = (counts?.[signal] ?? 0) / total;
+        const total =
+          (signal === "diff"
+            ? (providerDiffs.get(provider)?.windows ?? 0)
+            : (counts?.activity ?? 0)) + missingFor(provider, signal);
+        // Other providers cannot supply these counters. Keep their reported
+        // coverage visible without counting them as missing Codex sessions.
+        if (provider === "codex" || (signal !== "codexTools" && signal !== "diff")) {
+          denominator += total;
+        }
+        if (total || counts?.activity)
+          metrics.coverage[key][provider] = total ? (counts?.[signal] ?? 0) / total : 0;
       }
+      if (signal === "diff") return measuredEdits === 0;
       return !denominator || observed(signal) / denominator < COVERAGE_THRESHOLD;
     });
     metrics.activeDays = days.size;
+    metrics.lateDayRate = lateDays.size / Math.max(1, days.size);
+    metrics.gratitudePromptRate /= Math.max(1, promptCount);
+    metrics.courtesyPromptRate /= Math.max(1, promptCount);
+    metrics.verificationPromptRate /= Math.max(1, promptCount);
+    let streakSessions = 0;
+    for (const [day, count] of sessionsByDay) {
+      if (days.has(day - 1) || days.has(day + 1)) streakSessions += count;
+    }
+    evidence.streaker = { observed: metrics.sessions, supporting: streakSessions };
     metrics.hours = (legacy ? metrics.hours : intervalDuration(intervals)) / (60 * MINUTE);
     metrics.longestSessionMin /= MINUTE;
     metrics.peakHour = hours.indexOf(Math.max(...hours));
@@ -369,10 +522,33 @@ function createMetricsAccumulator(year: number, legacy = false) {
     const planDenominator = legacy ? metrics.sessions : observed("plan");
     metrics.plannedFirstRate = planDenominator ? plannedSessions / planDenominator : 0;
     metrics.readsBeforeEdit = edits ? readsBeforeEdit / edits : 0;
+    for (const [, diff] of coveredDiffs) {
+      metrics.avgDiffLines += diff.added + diff.removed;
+      metrics.netLines += diff.added - diff.removed;
+      metrics.filesPerChange += diff.files;
+    }
     metrics.avgDiffLines /= Math.max(1, measuredEdits);
     metrics.filesPerChange /= Math.max(1, measuredEdits);
     metrics.interruptionsPerRun /= Math.max(1, toolRuns);
     metrics.topicSwitchesPerRun = topicSwitches / Math.max(1, observed("prompts"));
+    metrics.shortProductiveSessionRate =
+      shortProductiveSessions / Math.max(1, observed("autonomy"));
+    if (!legacy && providerCounts.size) {
+      metrics.scoringSamples = {
+        measuredEdits,
+        netRemovingEdits: coveredDiffs.reduce(
+          (total, [, diff]) => total + diff.netRemovingEdits,
+          0,
+        ),
+        sessionEvidence: evidence,
+        codexToolSessions: observed("codexTools"),
+        boundedNetRemoval: coveredDiffs.reduce(
+          (total, [, diff]) => total + diff.boundedNetRemoval,
+          0,
+        ),
+        shortProductiveSessions,
+      };
+    }
     return metrics;
   }
 
@@ -404,6 +580,18 @@ export async function computeLegacyMetrics(
 ): Promise<MetricValues> {
   const accumulator = createMetricsAccumulator(year, true);
   for await (const event of events) accumulator.add(event);
-  const { providers, coverage, unavailable, conversations, ...legacy } = accumulator.finish();
+  const {
+    providers,
+    coverage,
+    unavailable,
+    conversations,
+    scoringSamples,
+    shortProductiveSessionRate,
+    lateDayRate,
+    courtesyPromptRate,
+    gratitudePromptRate,
+    verificationPromptRate,
+    ...legacy
+  } = accumulator.finish();
   return legacy;
 }

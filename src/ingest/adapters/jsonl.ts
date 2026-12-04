@@ -5,7 +5,12 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { type Adapter, hashId, type ReadContext, recordLoss, timestamp } from "../adapter.js";
 import { orderEvents } from "../order.js";
-import { activitiesFromClaude, activitiesFromCodex, asObject } from "../records.js";
+import {
+  activitiesFromClaude,
+  activitiesFromCodex,
+  asObject,
+  claudeEditResults,
+} from "../records.js";
 import type { CaptureGap, NormalizedEvent } from "../types.js";
 
 interface Candidate {
@@ -50,6 +55,8 @@ async function* fileRecords(
   let hasCompletedPrompt = false;
   let pending: Candidate[] = [];
   const toolCalls = new Map<string, Candidate>();
+  const claudeEdits = new Map<string, Candidate>();
+  let claudePosition = 0;
   let lastTool: { name: unknown; candidate: Candidate } | undefined;
 
   function* flush() {
@@ -126,8 +133,9 @@ async function* fileRecords(
 
       const activities = isCodex
         ? activitiesFromCodex(record, planMode, context.legacy)
-        : activitiesFromClaude(record);
-      if (!activities.length) continue;
+        : activitiesFromClaude(record, context.legacy);
+      const editResults = !isCodex && !context.legacy ? claudeEditResults(record) : [];
+      if (!activities.length && !editResults.length) continue;
 
       const nativeSession = isCodex ? codexSession : (record.sessionId ?? record.session_id);
       const sessionKey = typeof nativeSession === "string" ? `id:${nativeSession}` : `file:${path}`;
@@ -152,13 +160,33 @@ async function* fileRecords(
         isCodex && typeof record.ordinal === "number" && Number.isSafeInteger(record.ordinal)
           ? record.ordinal
           : undefined;
-      for (const [index, activity] of activities.entries()) {
+      for (const { id, failed } of editResults) {
+        const key = JSON.stringify([sessionId, id]);
+        const edit = claudeEdits.get(key);
+        if (!edit) continue;
+        claudeEdits.delete(key);
+        if (failed) {
+          edit.event.kind = "tool";
+          delete edit.event.meta;
+        }
+        pending.push(edit);
+        yield* flush();
+      }
+      for (const [index, { editCallId, ...activity }] of activities.entries()) {
         const candidate: Candidate = {
           event: { provider, sessionId, ts: ts ?? 0, ...activity },
           ...(ts === undefined ? { undated: true } : {}),
-          ...(position === undefined ? {} : { position }),
+          ...(isCodex
+            ? position === undefined
+              ? {}
+              : { position }
+            : { position: ++claudePosition }),
           ...(recordId === undefined ? {} : { id: `${recordId}:${index}` }),
         };
+        if (editCallId !== undefined) {
+          claudeEdits.set(JSON.stringify([sessionId, editCallId]), candidate);
+          continue;
+        }
         if (!isCodex || context.legacy) {
           pending.push(candidate);
           yield* flush();
@@ -198,6 +226,10 @@ async function* fileRecords(
         yield* flush();
         withinTurn = false;
       }
+    }
+    for (const edit of claudeEdits.values()) {
+      delete edit.event.meta;
+      pending.push(edit);
     }
     yield* flush();
   } finally {

@@ -1,3 +1,5 @@
+import type { MetricKey } from "../metrics/types.js";
+
 export const ARCHETYPE_IDS = [
   "night-owl",
   "speedrunner",
@@ -33,4 +35,17 @@ export interface ArchetypeResult {
   card: CardModel;
   scores: Record<ArchetypeId, number>;
   explain: string[];
+  ranking: ArchetypeCandidate[];
+  closeMatch: ArchetypeCandidate["id"] | null;
+}
+
+export interface ArchetypeCandidate {
+  id: Exclude<ArchetypeId, "hatchling">;
+  score: number;
+  eligible: boolean;
+  observedSessions: number;
+  supportingSessions: number;
+  availableWeight: number;
+  drivers: MetricKey[];
+  missingMetrics: MetricKey[];
 }

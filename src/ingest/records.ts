@@ -2,7 +2,7 @@ import { ALLOWLISTED_PHRASES } from "../metrics/types.js";
 import type { EventKind, EventMeta } from "./types.js";
 
 type LogObject = Record<string, unknown>;
-type Activity = { kind: EventKind; meta?: EventMeta };
+type Activity = { kind: EventKind; meta?: EventMeta; editCallId?: string };
 
 export function asObject(value: unknown): LogObject | undefined {
   if (value && typeof value === "object" && !Array.isArray(value)) return value as LogObject;
@@ -29,7 +29,10 @@ export function prompt(parts: string[], planMode?: boolean): Activity | undefine
     meta: {
       words: text.split(/\s+/u).length,
       phraseHits,
-      ...(/^(?:first i need to|switching gears|separate question|unrelated question|new topic)\b/iu.test(
+      ...(/\bgracias\b/iu.test(text) && { gratitude: true }),
+      ...(/\b(?:por favor|gracias|lo siento)\b/iu.test(text) && { courtesy: true }),
+      ...(/(?:\bpor qué|\bestás segur[oa]\b)/iu.test(text) && { verification: true }),
+      ...(/^(?:first i need to|switching gears|separate question|unrelated question|new topic|otra pregunta|cambiando de tema|nuevo tema)\b/iu.test(
         text,
       )
         ? { topicShift: true }
@@ -280,7 +283,48 @@ export function activitiesFromCodex(
   return [];
 }
 
-export function activitiesFromClaude(record: LogObject): Activity[] {
+export function claudeEditResults(record: LogObject) {
+  const message = asObject(record.message);
+  if (record.type !== "user" || message?.role !== "user" || record.isSidechain === true) {
+    return [];
+  }
+  return contentBlocks(message.content).flatMap((block) =>
+    block.type === "tool_result" && typeof block.tool_use_id === "string"
+      ? [{ id: block.tool_use_id, failed: block.is_error === true }]
+      : [],
+  );
+}
+
+function claudeEditMeasurement(input: LogObject | undefined): Activity["meta"] {
+  const before = input?.old_string;
+  const after = input?.new_string;
+  if (typeof before !== "string" || typeof after !== "string" || input?.replace_all === true) {
+    return undefined;
+  }
+  const oldLines = before ? before.split(/\r?\n/u) : [];
+  const newLines = after ? after.split(/\r?\n/u) : [];
+  let prefix = 0;
+  while (
+    prefix < oldLines.length &&
+    prefix < newLines.length &&
+    oldLines[prefix] === newLines[prefix]
+  ) {
+    prefix += 1;
+  }
+  let oldEnd = oldLines.length;
+  let newEnd = newLines.length;
+  while (oldEnd > prefix && newEnd > prefix && oldLines[oldEnd - 1] === newLines[newEnd - 1]) {
+    oldEnd -= 1;
+    newEnd -= 1;
+  }
+  return {
+    files: Number(oldEnd > prefix || newEnd > prefix),
+    linesAdded: newEnd - prefix,
+    linesRemoved: oldEnd - prefix,
+  };
+}
+
+export function activitiesFromClaude(record: LogObject, legacy = false): Activity[] {
   if (
     record.isSidechain === true ||
     record.isMeta === true ||
@@ -308,9 +352,16 @@ export function activitiesFromClaude(record: LogObject): Activity[] {
     return activity ? [activity] : [];
   }
   if (record.type === "assistant" && message.role === "assistant") {
-    const calls = blocks.flatMap((block) =>
-      block.type === "tool_use" ? [tool(block.name, asObject(block.input)?.command)] : [],
-    );
+    const calls = blocks.flatMap((block) => {
+      if (block.type !== "tool_use") return [];
+      const input = asObject(block.input);
+      const activity = tool(block.name, input?.command);
+      if (!legacy && activity.kind === "edit" && typeof block.id === "string") {
+        const meta = block.name === "Edit" ? claudeEditMeasurement(input) : undefined;
+        return [{ ...activity, editCallId: block.id, ...(meta && { meta }) }];
+      }
+      return [activity];
+    });
     if (calls.length > 0) return calls;
     if (blocks.some((block) => block.type === "text")) return [{ kind: "activity" }];
   }

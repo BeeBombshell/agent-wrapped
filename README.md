@@ -100,6 +100,9 @@ Non-interactive runs use saved choices and list pending sources on stderr. Use `
 # Report Cursor only using the normal macOS discovery path
 pnpm --silent cli stats --json --agent cursor
 
+# Inspect the winning card, runner-up, and evidence for each scored archetype
+pnpm --silent cli stats --json --archetypes
+
 # Read only the specified history
 pnpm --silent cli stats --json --logs codex=/path/to/sessions --logs cursor=/path/to/state.vscdb
 
@@ -126,9 +129,13 @@ Both `--agent` and `--logs` are repeatable. The CLI writes JSON to stdout and se
 
 Each metric has per-provider coverage. Skipped records and unreadable inputs can lower coverage even when they yield no activity window. The report lists metrics without coverage data or below 70% overall coverage in `unavailable`. Approval, rejection, and revert rates currently appear as `null`. For scripts that depend on the Phase 1 fields and counting rules, `--legacy-json` retains the original schema and numeric rate fields.
 
+Diff statistics combine adequately covered Codex and Claude Code histories. Claude Code line counts come from confirmed single-occurrence `Edit` calls. A short productive session lasts at most five minutes, averages at most 12 words per prompt, and includes a recognized edit, test, or commit. The archetype report shows available weight, missing metrics, and positive signals for each candidate.
+
+Night Owl uses the share of active local calendar days with activity between midnight and 5 a.m., with evidence required on at least two days. Exact score ties favor the larger share of observable sessions showing the behavior, then the larger number of supporting sessions. When both are equal, the report includes the runner-up as `closeMatch` and uses the archetype ID for a reproducible result.
+
 ### Local history sources
 
-The table applies to version `0.2.1`. If you run the CLI from a checkout with `pnpm cli`, run `pnpm build` first to enable the card preview. The published tester guide pins its own release.
+The table applies to version `0.2.2`. If you run the CLI from a checkout with `pnpm cli`, run `pnpm build` first to enable the card preview. The published tester guide pins its own release.
 
 | History source | Default discovery | Explicit `--logs` input |
 | --- | --- | --- |
