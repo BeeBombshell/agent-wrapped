@@ -70,7 +70,7 @@ A fast, accessible, responsive static site that matches the reference at 1280px 
 ## 9. Rules
 
 - Do not change copy, colors or layout without asking.
-- No vendor logos (Claude, Codex, Cursor, Antigravity); use plain text names.
+- Use plain text agent names. See the [supported sources](../README.md#local-history-sources).
 - Keep the footer line: "An independent project. Not affiliated with any agent or editor vendor."
 - No fake testimonials, user counts or stats.
 - Avoid comparing to or imitating Spotify in copy or visuals.

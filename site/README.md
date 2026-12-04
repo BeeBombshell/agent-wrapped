@@ -47,7 +47,7 @@ The custom domain, Plausible installation and D1 bindings live in the host accou
 
 ## Review feedback
 
-[site.config.mjs](site.config.mjs) defines the install command and published release pinned by `/test/`. Keep the guide’s examples and source choices aligned with that release. The repository [tester guide](../docs/TESTER-GUIDE.md) also covers newer adapters.
+[site.config.mjs](site.config.mjs) defines the install command and published release pinned by `/test/`. Keep the guide’s examples and source choices aligned with that release. When adding a source choice, update the [feedback validator](lib/feedback.js) and the [repository tester guide](../docs/TESTER-GUIDE.md).
 
 To get a Discord notification for each saved submission, set `DISCORD_FEEDBACK_WEBHOOK_URL` as a sensitive Production environment variable on Vercel or an encrypted secret on Cloudflare Pages, then redeploy. The message includes all answers and any optional contact details, so configure the webhook for a channel restricted to the maintainers who review feedback. Submissions remain saved if Discord is unavailable.
 
