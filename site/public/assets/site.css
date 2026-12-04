@@ -455,7 +455,7 @@ button:disabled {
 }
 
 .steps {
-  padding-block: 64px 14px;
+  padding-block: 64px 48px;
   min-height: 560px;
 }
 .steps h2 {
@@ -526,6 +526,9 @@ button:disabled {
   border-radius: var(--radius-pill);
   padding: 4px 14px;
   font-weight: 800;
+}
+.support-list + p {
+  margin-top: 14px;
 }
 
 .privacy {
