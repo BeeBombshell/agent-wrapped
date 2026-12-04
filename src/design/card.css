@@ -135,6 +135,15 @@
   text-align: right;
 }
 
+.wrapped-card:is(
+    [data-archetype="architect"],
+    [data-archetype="streaker"],
+    [data-archetype="surgeon"]
+  )
+  .wrapped-card__stat {
+  padding: 2px 0 3px;
+}
+
 .wrapped-card__ingredients {
   margin: 8.75px 0 0;
   font-size: 10.5px;
@@ -146,14 +155,25 @@
   font-weight: 800;
 }
 
-.wrapped-card__wordmark {
+.wrapped-card__footer {
   position: absolute;
-  bottom: var(--card-wordmark-bottom);
+  bottom: var(--card-footer-bottom);
   left: 50%;
   transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.wrapped-card__wordmark {
   margin: 0;
   font-size: var(--card-wordmark-size);
-  text-align: center;
+}
+
+.wrapped-card__site {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: var(--card-site-line-height);
 }
 
 .wrapped-card:is(
@@ -161,6 +181,6 @@
     [data-archetype="skeptic"],
     [data-archetype="speedrunner"]
   )
-  .wrapped-card__wordmark {
-  bottom: calc(var(--card-wordmark-bottom) + 0.5px);
+  .wrapped-card__footer {
+  bottom: calc(var(--card-footer-bottom) + 0.5px);
 }

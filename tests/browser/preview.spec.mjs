@@ -319,8 +319,33 @@ test.describe("card export", () => {
             await page.goto(url);
             const card = page.locator("[data-card]");
             await expect(card).toBeVisible();
+            const site = card.locator("[data-card-site]");
+            await expect(site).toHaveText("wrapped.beebombshell.com");
             const filename = `agent-wrapped-2026-${archetype}.png`;
             const png = await downloadCard(page, "Download PNG", filename);
+            const { left, top, right, bottom, ink } = await site.evaluate((element) => {
+              const card = element.closest("[data-card]").getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              const text = range.getBoundingClientRect();
+              return {
+                left: (text.left - card.left) / card.width,
+                top: (text.top - card.top) / card.height,
+                right: (text.right - card.left) / card.width,
+                bottom: (text.bottom - card.top) / card.height,
+                ink: [
+                  ...getComputedStyle(element).color.match(/\d+/g).slice(0, 3).map(Number),
+                  255,
+                ],
+              };
+            });
+            let siteInkPixels = 0;
+            for (let y = Math.ceil(top * png.height); y < bottom * png.height; y++) {
+              for (let x = Math.ceil(left * png.width); x < right * png.width; x++) {
+                if (colorDistance(pixel(png, x, y), ink) <= 4) siteInkPixels++;
+              }
+            }
+            expect(siteInkPixels, `${archetype} site address in PNG`).toBeGreaterThan(100);
             if (archetype === "night-owl") {
               await writeFile(testInfo.outputPath("transparent.png"), PNG.sync.write(png));
             }

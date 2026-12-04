@@ -140,10 +140,13 @@ export function availableHalfWidth(
 }
 
 /**
- * Computes minimum bottom offset (px) needed for the centered WRAPPED wordmark
+ * Computes the minimum bottom offset (px) for centered footer text
  * to clear both bottom corners of a card shape.
  */
-export function wordmarkOffset(shape: CardShape): number {
+export function wordmarkOffset(
+  shape: CardShape,
+  minHalfWidth: number = TYPOGRAPHY.wordmarkMinHalfWidthPx,
+): number {
   const innerX = innerRadii(shape.outer);
   const innerY = shape.outerVertical ? innerRadii(shape.outerVertical) : innerX;
   const maxBottomY = Math.max(innerY[2], innerY[3]);
@@ -152,7 +155,7 @@ export function wordmarkOffset(shape: CardShape): number {
   for (let d = baseline; d <= maxBottomY; d += 1) {
     const leftClear = availableHalfWidth(innerX[3], d, innerY[3]);
     const rightClear = availableHalfWidth(innerX[2], d, innerY[2]);
-    if (Math.min(leftClear, rightClear) >= TYPOGRAPHY.wordmarkMinHalfWidthPx) {
+    if (Math.min(leftClear, rightClear) >= minHalfWidth) {
       return d;
     }
   }

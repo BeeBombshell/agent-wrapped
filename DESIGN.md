@@ -46,6 +46,7 @@ Source of truth for the approved look: the four artboards **Night Owl, Speedrunn
   On dark panels use `rgba(255,255,255,.08)`.
 - **Nothing outside the shape.** The artboard and the exported PNG have a transparent background. No drop shadow baked into the export.
 - **Wordmark clearance (important).** "WRAPPED" is always horizontally centered. On shapes with large bottom radii it must not touch the border curves. With inner bottom corner radius `R` and wordmark bottom offset `d` from the panel bottom, available half-width is `W/2 - (R - sqrt(R^2 - (R - d)^2))` for `d < R` (`W` = panel width, 308). Require `available half-width >= 100 + 12` (wordmark is about 200px wide at 34px). Approved offsets (`margin-bottom` on the wordmark): flat bottoms 8-12px, both bottom corners round 48px, one big bottom corner 60px.
+- **Site address.** Center `wrapped.beebombshell.com` under the wordmark in 14px JetBrains Mono 800. Keep at least 8px of clearance from each bottom curve. Architect, Streaker, and Surgeon use tighter stat rows to leave room for both footer lines.
 
 ### Layout from top to bottom
 
@@ -291,7 +292,7 @@ Shared helpers: stroke `#111` width 3, round caps and joins; blush = two white c
 
 - Nothing on a card may be derived verbatim from user content: no prompt text, filenames, repo names, branch names or code. Counts, times and fixed phrases only.
 - Quoted phrases on the card (`"PLEASE"`, `"CONTINUE"`) come from a fixed allowlist the product defines, never from arbitrary user text.
-- Handle is opt-in, user-typed, 20 characters max; never auto-filled from email.
+- The handle is optional and capped at 20 characters. The user can type it at the terminal prompt or pass `--handle`.
 - The card renders and exports locally. **Share on X** opens a draft with the archetype, year, up to two displayed stats, and the public site link. The user chooses when to paste or attach the PNG and post it.
 
 ---
