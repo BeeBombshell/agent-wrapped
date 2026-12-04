@@ -2,8 +2,8 @@ import { type RefObject, useState } from "react";
 import type { CardModel } from "../archetypes/types.js";
 import { ARCHETYPE_DESIGNS } from "../design/archetypes.js";
 import { formatCardAltText, formatExportFilename } from "../export/index.js";
+import { PUBLIC_SITE } from "../public-site.js";
 
-const PUBLIC_SITE = "https://wrapped.beebombshell.com";
 const STICKER_COPIED = "Sticker copied. Don’t forget to paste it into your X draft.";
 
 export function CardExport({

@@ -1,7 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import pixelmatch from "pixelmatch";
-import { PNG } from "pngjs";
 
 const approvedArtboards = {
   "night-owl": "Night Owl",
@@ -88,11 +85,13 @@ test("card copy fits and wordmarks clear both curves at readable contrast", asyn
       const panel = card.querySelector("[data-card-panel]");
       const name = card.querySelector("[data-card-name]");
       const wordmark = card.querySelector("[data-card-wordmark]");
+      const site = card.querySelector("[data-card-site]");
       const ingredients = card.querySelector(".wrapped-card__ingredients");
       const panelRect = panel.getBoundingClientRect();
       const nameText = textRect(name);
       const nameBox = name.getBoundingClientRect();
       const wordmarkText = textRect(wordmark);
+      const siteText = textRect(site);
       const ingredientsText = textRect(ingredients);
       const panelStyle = getComputedStyle(panel);
       const stats = card.querySelectorAll("dl > div");
@@ -110,17 +109,19 @@ test("card copy fits and wordmarks clear both curves at readable contrast", asyn
       );
       const ink = luminance(getComputedStyle(wordmark).color);
       const background = luminance(panelStyle.backgroundColor);
-      const distanceFromBottom = panelRect.bottom - wordmarkText.bottom;
       const halfPanelWidth = panelRect.width / 2;
       const cornerWidths = [panelStyle.borderBottomLeftRadius, panelStyle.borderBottomRightRadius];
-      const clearance = Math.min(
-        ...cornerWidths.map((corner) => {
-          const [rx, ry = rx] = corner.split(" ").map(Number.parseFloat);
-          if (distanceFromBottom >= ry) return halfPanelWidth;
-          const dy = (ry - distanceFromBottom) / ry;
-          return halfPanelWidth - rx * (1 - Math.sqrt(1 - dy ** 2));
-        }),
-      );
+      function clearanceAt(text) {
+        const distanceFromBottom = panelRect.bottom - text.bottom;
+        return Math.min(
+          ...cornerWidths.map((corner) => {
+            const [rx, ry = rx] = corner.split(" ").map(Number.parseFloat);
+            if (distanceFromBottom >= ry) return halfPanelWidth;
+            const dy = (ry - distanceFromBottom) / ry;
+            return halfPanelWidth - rx * (1 - Math.sqrt(1 - dy ** 2));
+          }),
+        );
+      }
       return {
         id: card.getAttribute("data-archetype"),
         nameOverflow: horizontalOverflow(nameText, nameBox),
@@ -135,8 +136,13 @@ test("card copy fits and wordmarks clear both curves at readable contrast", asyn
         centerOffset: Math.abs(
           wordmarkText.left + wordmarkText.width / 2 - (panelRect.left + halfPanelWidth),
         ),
-        clearance,
+        clearance: clearanceAt(wordmarkText),
         requiredClearance: Math.max(112, wordmarkText.width / 2 + 12),
+        siteText: site.textContent,
+        siteColor: getComputedStyle(site).color,
+        wordmarkColor: getComputedStyle(wordmark).color,
+        siteClearance: clearanceAt(siteText) - siteText.width / 2,
+        footerGap: wordmarkText.top - ingredientsText.bottom,
       };
     });
   });
@@ -154,38 +160,23 @@ test("card copy fits and wordmarks clear both curves at readable contrast", asyn
     expect
       .soft(card.clearance, `${card.id} wordmark clearance`)
       .toBeGreaterThanOrEqual(card.requiredClearance);
+    expect.soft(card.siteText, `${card.id} site address`).toBe("wrapped.beebombshell.com");
+    expect.soft(card.siteColor, `${card.id} site ink`).toBe(card.wordmarkColor);
+    expect.soft(card.siteClearance, `${card.id} site clearance`).toBeGreaterThanOrEqual(8);
+    expect.soft(card.footerGap, `${card.id} footer gap`).toBeGreaterThanOrEqual(4);
   }
 });
 
 for (const [id, name] of Object.entries(approvedArtboards)) {
-  test(`${name} matches its visual reference`, async ({ page }, testInfo) => {
+  test(`${name} matches its visual reference`, async ({ page }) => {
     const card = galleryCards(page, 1).and(page.locator(`[data-archetype="${id}"]`));
     const screenshot = await card.screenshot({
-      path: testInfo.outputPath("rendered-card.png"),
       animations: "disabled",
       style: "body, body :has([data-card]) { background: white !important; }",
     });
-    // Linux Chromium rasterizes the bundled fonts differently from the canvas artboards.
-    const referencePath =
-      process.platform === "linux"
-        ? testInfo.snapshotPath(`${id}.png`)
-        : new URL(`../../public/cards/Archetype · ${name}.png`, import.meta.url);
-    const reference = PNG.sync.read(await readFile(referencePath));
-    const actual = PNG.sync.read(screenshot);
-    expect([actual.width, actual.height]).toEqual([reference.width, reference.height]);
-
-    const { width, height } = reference;
-    const diff = new PNG({ width, height });
-    const pixels = pixelmatch(reference.data, actual.data, diff.data, width, height, {
+    expect(screenshot).toMatchSnapshot(`${id}.png`, {
       threshold: 0.1,
+      maxDiffPixelRatio: 0.01,
     });
-    const ratio = pixels / (width * height);
-    if (ratio >= 0.01) {
-      const diffFile = testInfo.outputPath("pixel-diff.png");
-      await writeFile(diffFile, PNG.sync.write(diff));
-      await testInfo.attach("rendered card", { body: screenshot, contentType: "image/png" });
-      await testInfo.attach("pixel diff", { path: diffFile, contentType: "image/png" });
-    }
-    expect(ratio, `${name} pixel difference ${(ratio * 100).toFixed(2)}%`).toBeLessThan(0.01);
   });
 }

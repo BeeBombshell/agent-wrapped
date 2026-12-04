@@ -11,6 +11,14 @@ import type { NormalizedEvent } from "../types.js";
 const agent = "copilot";
 const eventFile = "events.jsonl";
 
+async function statIfPresent(path: string) {
+  try {
+    return await stat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+}
+
 async function* sessionFiles(path: string): AsyncGenerator<string> {
   const info = await stat(path);
   if (info.isFile() && path.endsWith(".jsonl")) {
@@ -27,7 +35,7 @@ async function* sessionFiles(path: string): AsyncGenerator<string> {
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const candidate = join(path, entry.name, eventFile);
-    if ((await stat(candidate, { throwIfNoEntry: false }))?.isFile()) yield candidate;
+    if ((await statIfPresent(candidate))?.isFile()) yield candidate;
   }
 }
 
@@ -158,10 +166,16 @@ async function* sources(paths: readonly string[], context: ReadContext) {
 export const copilotAdapter: Adapter = {
   agent,
   async discover() {
-    const root = join(process.env.COPILOT_HOME || join(homedir(), ".copilot"), "session-state");
-    if (!(await stat(root, { throwIfNoEntry: false }))?.isDirectory()) return [];
+    const { COPILOT_HOME, XDG_STATE_HOME } = process.env;
+    const homes = COPILOT_HOME
+      ? [COPILOT_HOME]
+      : new Set([join(homedir(), ".copilot"), join(XDG_STATE_HOME || homedir(), ".copilot")]);
     const paths = [];
-    for await (const path of sessionFiles(root)) paths.push(path);
+    for (const home of homes) {
+      const root = join(home, "session-state");
+      if (!(await statIfPresent(root))?.isDirectory()) continue;
+      for await (const path of sessionFiles(root)) paths.push(path);
+    }
     return paths;
   },
   read: (paths, context) => orderEvents(sources(paths, context)),

@@ -134,7 +134,7 @@
     --rise: 14px;
   }
 
-  .card-screen[data-revealing] .wrapped-card__wordmark {
+  .card-screen[data-revealing] .wrapped-card__footer {
     animation: screen-stamp 450ms var(--pop) 3500ms backwards;
   }
 

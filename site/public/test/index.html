@@ -50,8 +50,8 @@
           <h2 id="checklist-title">Test checklist</h2>
           <p>
             Use Node.js 22.13 or newer, a terminal, and a browser on the same computer. Have some
-            2026 history from Codex CLI, Claude Code, Cursor desktop on macOS, or Antigravity CLI on
-            macOS.
+            2026 history from Codex CLI, Claude Code, Cursor desktop on macOS, Antigravity, OpenCode,
+            or GitHub Copilot CLI.
           </p>
           <ol class="checklist">
             <li>
@@ -71,16 +71,17 @@
             <li>
               <strong>Open your card.</strong> Open the local URL printed in the terminal. Check
               that the coverage note reflects your selections. Narrow the browser window and check
-              that the card stays readable.
+              that the card stays readable. Add <code>--handle @yourname</code> to the command if
+              you want a handle on the card.
             </li>
             <li>
               <strong>Check the result.</strong> Look at the archetype and stats. Write down
               anything that surprised you or seemed off.
             </li>
             <li>
-              <strong>Download and open the PNG.</strong> Check that the whole card appears and the
-              area outside the outline is transparent. Your image viewer may fill that area with its
-              own background.
+              <strong>Download and open the PNG.</strong> Check that the card includes
+              <code>wrapped.beebombshell.com</code> and that the area outside the outline is
+              transparent. Your image viewer may fill that area with its own background.
             </li>
             <li>
               <strong>Send feedback.</strong> Share what worked and where you got stuck, then press
@@ -92,9 +93,8 @@
             <ul>
               <li>Rerun the command, check your saved source choices, and change one selection.</li>
               <li>
-                If you use Antigravity through T3 Code or the standalone IDE, try that source
-                separately and include the app version in your feedback. These imports are still
-                being verified.
+                For Antigravity or Copilot, mention the app version and session type. Standalone
+                Antigravity IDE and VS Code Agent Host imports are experimental.
               </li>
               <li>
                 Try the PNG export in Safari. Check Copy image, Download with backdrop, and Image
@@ -148,6 +148,8 @@
               <label><input type="checkbox" name="source" value="codex" />Codex CLI</label>
               <label><input type="checkbox" name="source" value="claude" />Claude Code</label>
               <label><input type="checkbox" name="source" value="cursor" />Cursor desktop</label>
+              <label><input type="checkbox" name="source" value="opencode" />OpenCode</label>
+              <label><input type="checkbox" name="source" value="copilot" />GitHub Copilot</label>
               <label
                 ><input type="checkbox" name="source" value="antigravity-cli" />Antigravity
                 CLI</label

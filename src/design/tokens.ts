@@ -16,6 +16,8 @@ export const TYPOGRAPHY = {
   // The display font’s text bounds extend below its 34px CSS line box.
   wordmarkDescenderAllowancePx: 9,
   wordmarkMinHalfWidthPx: 112, // 100 + 12 clearance margin per DESIGN.md
+  siteLineHeightPx: 19,
+  siteMinHalfWidthPx: 109, // 24 characters in 14px JetBrains Mono plus an 8px margin
 } as const;
 
 export const COPY_LIMITS = {

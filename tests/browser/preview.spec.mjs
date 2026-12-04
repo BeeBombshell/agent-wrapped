@@ -40,21 +40,42 @@ async function withPreview(args, inspect, options = {}) {
   const {
     config = "config",
     home,
+    environment,
+    terminalAnswers,
     nodeArgs = ["dist/cli/index.js", "--year", "2026", ...args],
   } = options;
-  const child = spawn(process.execPath, nodeArgs, {
-    env: {
-      ...process.env,
-      TZ: "UTC",
-      XDG_CONFIG_HOME: join(fixtures, config),
-      ...(home && { HOME: home }),
+  const tty = `data:text/javascript,${encodeURIComponent(`
+    Object.defineProperty(process.stdin, "isTTY", { value: true });
+    Object.defineProperty(process.stderr, "isTTY", { value: true });
+    process.stdin.setRawMode = () => process.stdin;
+  `)}`;
+  const child = spawn(
+    process.execPath,
+    terminalAnswers ? ["--import", tty, ...nodeArgs] : nodeArgs,
+    {
+      env: {
+        ...process.env,
+        TZ: "UTC",
+        XDG_CONFIG_HOME: join(fixtures, config),
+        ...(home && { HOME: home }),
+        ...environment,
+      },
+      stdio: ["pipe", "pipe", "pipe"],
     },
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+  );
   const exited = once(child, "close");
+  const pendingAnswers = [...(terminalAnswers ?? [])];
+  let promptOutput = "";
   let stderr = "";
   child.stderr.setEncoding("utf8").on("data", (chunk) => {
     stderr += chunk;
+    promptOutput += chunk;
+    const next = pendingAnswers[0];
+    if (next && promptOutput.includes(next[0])) {
+      pendingAnswers.shift();
+      promptOutput = "";
+      child.stdin.write(`${next[1]}\n`);
+    }
   });
   const output = createInterface({ input: child.stdout });
   try {
@@ -63,7 +84,8 @@ async function withPreview(args, inspect, options = {}) {
         /^Open your local card at (http:\/\/127\.0\.0\.1:\d+\/preview\/\w+)$/,
       )?.[1];
       if (url) {
-        await inspect(url, child.stdin);
+        expect(pendingAnswers).toEqual([]);
+        await inspect(url, child.stdin, stderr);
         return;
       }
     }
@@ -188,6 +210,52 @@ test("the preview handles missing consent, narrow screens, and literal handle te
   );
 });
 
+test("asks for an optional handle after first-run consent and remembers only the source", async ({
+  request,
+}) => {
+  const config = "config-handle-prompt";
+  const args = ["--logs", `codex=${join(fixtures, "night-owl")}`];
+  await withPreview(
+    args,
+    async (url) => {
+      const data = await (await request.get(`${url}/data`)).json();
+      expect(data.card.handle).toBe("my-handle");
+      expect(data.coverage).toBe("Based on Codex.");
+    },
+    {
+      config,
+      terminalAnswers: [
+        ["Choose sources by number", "all"],
+        ["Handle for your card", "@my-handle"],
+      ],
+    },
+  );
+  await withPreview(
+    args,
+    async (url, _stdin, stderr) => {
+      const data = await (await request.get(`${url}/data`)).json();
+      expect(data.card.handle).toBeUndefined();
+      expect(data.coverage).toBe("Based on Codex.");
+      expect(stderr).not.toContain("Choose sources by number");
+    },
+    { config, terminalAnswers: [["Handle for your card", ""]] },
+  );
+  await withPreview(
+    ["--agent", "codex", "--no-handle"],
+    async (url, _stdin, stderr) => {
+      const data = await (await request.get(`${url}/data`)).json();
+      expect(data.card.handle).toBeUndefined();
+      expect(stderr).toContain("No supported history found");
+      expect(stderr).not.toContain("Handle for your card");
+    },
+    {
+      config,
+      environment: { CODEX_HOME: join(fixtures, "no-codex-history") },
+      terminalAnswers: [],
+    },
+  );
+});
+
 async function downloadBytes(page, button, filename) {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -251,8 +319,33 @@ test.describe("card export", () => {
             await page.goto(url);
             const card = page.locator("[data-card]");
             await expect(card).toBeVisible();
+            const site = card.locator("[data-card-site]");
+            await expect(site).toHaveText("wrapped.beebombshell.com");
             const filename = `agent-wrapped-2026-${archetype}.png`;
             const png = await downloadCard(page, "Download PNG", filename);
+            const { left, top, right, bottom, ink } = await site.evaluate((element) => {
+              const card = element.closest("[data-card]").getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              const text = range.getBoundingClientRect();
+              return {
+                left: (text.left - card.left) / card.width,
+                top: (text.top - card.top) / card.height,
+                right: (text.right - card.left) / card.width,
+                bottom: (text.bottom - card.top) / card.height,
+                ink: [
+                  ...getComputedStyle(element).color.match(/\d+/g).slice(0, 3).map(Number),
+                  255,
+                ],
+              };
+            });
+            let siteInkPixels = 0;
+            for (let y = Math.ceil(top * png.height); y < bottom * png.height; y++) {
+              for (let x = Math.ceil(left * png.width); x < right * png.width; x++) {
+                if (colorDistance(pixel(png, x, y), ink) <= 4) siteInkPixels++;
+              }
+            }
+            expect(siteInkPixels, `${archetype} site address in PNG`).toBeGreaterThan(100);
             if (archetype === "night-owl") {
               await writeFile(testInfo.outputPath("transparent.png"), PNG.sync.write(png));
             }

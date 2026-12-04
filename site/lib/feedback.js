@@ -4,6 +4,8 @@ const sourceLabels = new Map([
   ["codex", "Codex CLI"],
   ["claude", "Claude Code"],
   ["cursor", "Cursor desktop"],
+  ["opencode", "OpenCode"],
+  ["copilot", "GitHub Copilot"],
   ["antigravity-cli", "Antigravity CLI"],
   ["antigravity-ide", "Antigravity via T3 Code"],
   ["antigravity-standalone-ide", "Standalone Antigravity IDE"],

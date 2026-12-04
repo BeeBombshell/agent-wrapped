@@ -21,7 +21,7 @@ The public site uses the original canvas structure. The landing page previews a 
 
 1. **Hero:** headline, one-sentence promise, copyable command (`npx @beebombshell/agent-wrapped`), supported agents line, three fanned cards.
 2. **Archetype showcase** (black section): sample cards and a link to the full gallery.
-3. **How to get yours:** three steps (run it, pick your agents, post your card) and a supported-agents strip.
+3. **How to get yours:** run the command, pick histories, then open and export the card. The support list names all six agents and describes the IDE coverage.
 4. **Privacy:** "Your code never leaves your machine," with an On the card / Never on it comparison.
 5. **Share it:** a tweet-style preview and the `#AgentWrapped` tag.
 6. **Final CTA:** "Find your archetype." plus the command again.

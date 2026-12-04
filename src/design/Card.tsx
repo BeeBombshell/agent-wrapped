@@ -1,5 +1,6 @@
 import { type CSSProperties, type Ref, useId, useLayoutEffect, useRef } from "react";
 import type { CardModel } from "../archetypes/types.js";
+import { PUBLIC_SITE_HOST } from "../public-site.js";
 import { ARCHETYPE_DESIGNS, type ArchetypeDesign } from "./archetypes.js";
 import { MASCOT_EXPRESSIONS } from "./expressions.js";
 import { Mascot } from "./Mascot.js";
@@ -85,8 +86,9 @@ export function Card({
     archetypeConfig;
   const shape = CARD_SHAPES[archetype];
   const bottom = Math.max(
-    wordmarkOffset(shape) + TYPOGRAPHY.wordmarkDescenderAllowancePx,
-    CARD_DIMENSIONS.panelBottomPadding + wordmarkMargin,
+    wordmarkOffset(shape) + TYPOGRAPHY.wordmarkDescenderAllowancePx - TYPOGRAPHY.siteLineHeightPx,
+    CARD_DIMENSIONS.panelBottomPadding + wordmarkMargin - TYPOGRAPHY.siteLineHeightPx,
+    wordmarkOffset(shape, TYPOGRAPHY.siteMinHalfWidthPx) + 3,
   );
   const variables = {
     "--card-panel": panel,
@@ -102,8 +104,9 @@ export function Card({
     "--card-check-size": `${CARD_DIMENSIONS.checkerTilePx}px`,
     "--card-grid-size": `${CARD_DIMENSIONS.gridTilePx}px`,
     "--card-panel-padding": CARD_DIMENSIONS.panelPadding,
-    "--card-wordmark-bottom": `${bottom}px`,
+    "--card-footer-bottom": `${bottom}px`,
     "--card-wordmark-size": `${TYPOGRAPHY.wordmarkSizePx}px`,
+    "--card-site-line-height": `${TYPOGRAPHY.siteLineHeightPx}px`,
     borderRadius: formatBorderRadius(shape.outer, shape.outerVertical),
   } as CSSProperties;
 
@@ -153,9 +156,14 @@ export function Card({
         <p className="wrapped-card__ingredients">
           <strong>INGREDIENTS:</strong> {ingredients}
         </p>
-        <p className="wrapped-card__wordmark" data-card-wordmark>
-          WRAPPED
-        </p>
+        <div className="wrapped-card__footer">
+          <p className="wrapped-card__wordmark" data-card-wordmark>
+            WRAPPED
+          </p>
+          <p className="wrapped-card__site" data-card-site>
+            {PUBLIC_SITE_HOST}
+          </p>
+        </div>
       </div>
     </article>
   );

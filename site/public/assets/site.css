@@ -527,11 +527,6 @@ button:disabled {
   padding: 4px 14px;
   font-weight: 800;
 }
-.support-list li:last-child {
-  border-style: dashed;
-  font-weight: 500;
-  opacity: 0.82;
-}
 
 .privacy {
   --grid-position: 30%;

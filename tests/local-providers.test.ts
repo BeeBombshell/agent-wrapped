@@ -39,6 +39,7 @@ function ingest(sources: LogSource[]) {
 it("discovers Copilot sessions and counts streamed tools once across duplicate imports", async () => {
   const directory = join(root, "session-state", privateId);
   await mkdir(directory, { recursive: true });
+  await mkdir(join(root, "session-state", "empty-session"));
   const log = join(directory, "events.jsonl");
   const replay = join(root, "copy.jsonl");
   const event = (type: string, seconds: number, data: unknown, id = `${type}:${seconds}`) =>
@@ -91,6 +92,23 @@ it("discovers Copilot sessions and counts streamed tools once across duplicate i
   expect(discovered.stdout + discovered.stderr).not.toMatch(
     new RegExp(`${privateId}|${privateText}`),
   );
+
+  const stateHome = join(root, "xdg-state");
+  const ideHistory = join(stateHome, ".copilot", "session-state", privateId);
+  await mkdir(ideHistory, { recursive: true });
+  await copyFile(log, join(ideHistory, "events.jsonl"));
+  const ideEnvironment = { HOME: root, XDG_STATE_HOME: stateHome, COPILOT_HOME: "" };
+  const fromIde = await stats(ideEnvironment, "--agent", "copilot");
+  expect(JSON.parse(fromIde.stdout)).toEqual(JSON.parse(discovered.stdout));
+
+  const missing = await stats(
+    { ...ideEnvironment, COPILOT_HOME: join(root, "missing") },
+    "--agent",
+    "copilot",
+  );
+  expect(JSON.parse(missing.stdout).providers).toEqual([]);
+  expect(missing.stderr).toContain("No local GitHub Copilot session logs found");
+  expect(missing.stderr).toContain("--logs copilot=<path>");
 
   const result = await ingest(
     [join(root, "session-state"), directory, replay].map((path) => ({ agent: "copilot", path })),
