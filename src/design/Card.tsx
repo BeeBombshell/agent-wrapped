@@ -7,11 +7,8 @@ import { Mascot } from "./Mascot.js";
 import { CARD_SHAPES, formatBorderRadius, innerRadii, wordmarkOffset } from "./shapes.js";
 import { CARD_DIMENSIONS, COPY_LIMITS, GRID_OVERLAY, TYPOGRAPHY } from "./tokens.js";
 
-function CardTagline({
-  arc,
-  arcPath,
-  tagline,
-}: Pick<ArchetypeDesign, "arc" | "arcPath" | "tagline">) {
+function CardTagline({ design }: { design: ArchetypeDesign }) {
+  const { arc, arcPath, tagline } = design;
   const pathId = useId();
 
   if (!arc) {
@@ -86,8 +83,7 @@ export function Card({
   ref?: Ref<HTMLElement>;
 }) {
   const { archetype, handle, ingredients, stats, year } = model;
-  const { arc, arcPath, body, checker, dark, ink, name, nameSize, panel, tagline, wordmarkMargin } =
-    archetypeConfig;
+  const { arc, body, checker, dark, ink, name, nameSize, panel, wordmarkMargin } = archetypeConfig;
   const shape = CARD_SHAPES[archetype];
   const bottom = Math.max(
     wordmarkOffset(shape) + TYPOGRAPHY.wordmarkDescenderAllowancePx - TYPOGRAPHY.siteLineHeightPx,
@@ -133,7 +129,7 @@ export function Card({
           ),
         }}
       >
-        <CardTagline arc={arc} arcPath={arcPath} tagline={tagline} />
+        <CardTagline design={archetypeConfig} />
         <Mascot
           name={name}
           body={body}
