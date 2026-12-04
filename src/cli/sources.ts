@@ -9,7 +9,7 @@ export const SOURCE_LABELS: Record<Provider, string> = {
   "antigravity-ide": "Antigravity via T3 Code",
   "antigravity-standalone-ide": "Antigravity IDE (experimental)",
   opencode: "OpenCode",
-  copilot: "GitHub Copilot CLI",
+  copilot: "GitHub Copilot",
 };
 
 export function sourceProvider({ agent, path }: LogSource): Provider {
