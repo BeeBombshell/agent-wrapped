@@ -293,13 +293,31 @@ Tagline idea: *Your year with your coding agent, wrapped.*
 1. Which agent's logs ship first (and are there other agents to support later)?
 2. Run the availability and trademark check on "Agent Wrapped" before launch.
 3. Final check on the card wordmark ("WRAPPED") once the name is cleared.
-4. Handle on the card: ask the user at export time, or leave it blank by default?
+4. Resolved. Ask for an optional handle when opening an interactive card preview.
 5. Rarity or "holo" variants in v1, or after launch?
 6. Should the card show how many agents were included (for example a small "ACROSS 3 AGENTS" line), and should multi-agent users get their own archetype (for example a "Juggler")?
 
 ## 8. npm release plan
 
-The first release candidate started at `3f62d68` with the original four-adapter canaries and browser privacy checks. The package is now publishable, and [package.json](package.json) allowlists the compiled CLI, preview assets, and third-party notices. The published tester guide pins `0.1.1`. Apply the gates below to the exact candidate for each subsequent release.
+The first release candidate started at `3f62d68` with the original four-adapter canaries and browser privacy checks. [package.json](package.json) allowlists the compiled CLI, preview assets, and third-party notices. Apply the gates below to the exact candidate for each subsequent release.
+
+### Remaining work for 0.2.1 and the public launch
+
+The last audit confirmed that npm serves `0.2.0` and that the deployed tester guide still pins `0.1.1`. The working tree already fixes Copilot discovery when an empty session directory sits beside a valid one. It also adds the optional handle prompt and updates the site’s provider list.
+
+1. **Close the name and support decisions.** Record the naming review for Agent Wrapped and the card wordmark. Verify Copilot CLI, VS Code Agent Host, and OpenCode using controlled sessions, with app versions and platforms recorded. Scope the claims in the README, landing page, and tester guide to the verified surfaces. Keep standalone Antigravity IDE labeled experimental.
+2. **Add the site address to the share image.** Put `wrapped.beebombshell.com` in small, readable type inside the card silhouette, near the wordmark. Carry it through transparent PNGs, backdrop PNGs, and clipboard exports. The [X draft](src/app/CardExport.tsx) already links to the site. That link gives viewers a destination they can click, and the printed domain gives people a way to find the project when the image is reposted by itself. The landing page provides the npm install command. Check all 13 shapes for clearance and contrast, check readability at mobile feed size after X processes a synthetic image, and refresh affected baselines and site assets.
+3. **Cut and test the 0.2.1 candidate.** Bump the package version and set the tester guide pin in [site.config.mjs](site/site.config.mjs). Run CI and the clean-tarball smoke tests below on the final commit, including Copilot discovery, the handle prompt, browser export, and privacy checks. Record the commit, tarball checksum, supported platforms, and results. Check native Safari if the release copy claims Safari support.
+4. **Run the tester round on that tarball.** Use the updated tester guide and verify feedback storage in a staging deployment. Record at least 10 testers across the advertised sources and a mix of platforms, with at least 8 saying the card felt right or was funny. Fix blockers and rerun the affected checks on the final candidate.
+5. **Publish and deploy.** Publish the verified tarball as `0.2.1` and smoke-test that exact version from npm. Deploy the updated site with `SITE_URL=https://wrapped.beebombshell.com`. Confirm the live tester pin, canonical URL, absolute social image URLs, and a test feedback submission saved in production. Remove the test submission, then use the site URL in the launch post.
+
+#### Candidate verification
+
+- The card footer, exported images, and site samples now carry the public domain. Browser checks cover all 13 shapes, confirm the address renders into the PNG, and check card clearance, contrast, export privacy, and clipboard and backdrop paths. A mobile-sized rendering was reviewed locally. The X-processed image check is pending.
+- Lint, typecheck, all 35 unit tests, and all 70 browser tests passed in the Linux Node 22.13.0 environment. The 53 Chromium and WebKit tests also passed on macOS. Native Safari verification is pending.
+- The clean-built `0.2.1` tarball has SHA-256 `91a5d9e64052b192ca5eec55a42341aa27c7f6676a032cb6c1d5fd2ff5f6ebac`. Clean installs passed on Node 22.13.0 and 24.4.1. The installed CLI also served its preview with external networking disabled.
+- OpenCode 1.2.15 on macOS produced a controlled local session with one conversation and a four-word prompt. The installed candidate reported both counts correctly. Copilot discovery passed with synthetic CLI event logs and an empty sibling directory. Live Copilot CLI and VS Code Agent Host verification are pending.
+- The production-configured site builds with the `0.2.1` tester pin and absolute social image URLs. A full form submission persisted in local D1 and redirected to the thank-you page. Hosted feedback storage, name clearance, and the tester tally remain open before publication and deployment.
 
 ### 1. Clear the name and choose the supported surfaces
 
@@ -320,7 +338,7 @@ The first release candidate started at `3f62d68` with the original four-adapter 
 ### 4. Dogfood the candidate and finish the README
 
 - Recruit at least 10 people to install from the tarball and run it on their own local history. Cover each advertised source and a mix of agents and operating systems. Ask whether the card felt right or funny, whether it felt intrusive, and whether numbers seemed accurate. Collect ratings and sanitized feedback. Require at least 8 of the first 10 to say the result felt right or was funny, fix release-blocking findings, and rerun affected checks after any scoring or copy changes.
-- The handle stays blank by default. The `--handle` flag adds one explicitly. Defer story mode, rarity variants, and a multi-agent archetype until after the first release.
+- Interactive previews ask for an optional handle. Enter skips it, `--handle` supplies it, and `--no-handle` bypasses the prompt. Defer story mode, rarity variants, and a multi-agent archetype until after the first release.
 - Put the npm install and first-run commands ahead of contributor setup. Document consent, supported surfaces and platform limits, local network behavior, the handle flag, and how to export. Add preview and card screenshots generated from synthetic data using the final wordmark. Verify the screenshots render on npm if they are hosted outside the tarball.
 
 ### 5. Hand off the verified release

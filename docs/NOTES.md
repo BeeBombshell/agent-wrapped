@@ -92,7 +92,7 @@ Per `PLAN.md` §5 ("No new dependency without a one-line reason in `NOTES.md`"):
 1. Which additional coding agents should be supported after the initial Codex CLI and Claude Code parsers?
 2. Availability and trademark check on **"Agent Wrapped"** before public release.
 3. Final sign-off on card wordmark (**"WRAPPED"**) once naming is cleared.
-4. Handle on the card: prompt/flag at export time, or blank by default?
+4. Resolved in the current source build. The terminal asks for an optional handle after source selection.
 5. Rarity or "holo" variants (`DESIGN.md` §12) in v1 or post-launch?
 
 ## 5. Original Phase 1 Ingestion and Metric Definitions
@@ -183,5 +183,5 @@ The command line offers the standard CLI and standalone directories in the sourc
 ## 14. OpenCode and GitHub Copilot CLI
 
 - **OpenCode.** Discovery checks the OpenCode data directory under `XDG_DATA_HOME` or `~/.local/share`. `OPENCODE_DB` overrides the filename or supplies an absolute path. The adapter reads a private SQLite snapshot. It supports legacy `message` and `part` tables and current `session_message` with optional `session_part`. When an ID exists in both layouts, the current row wins and other legacy rows still contribute. Recognized user text uses the shared prompt matcher. Assistant and tool timestamps contribute to elapsed activity.
-- **GitHub Copilot CLI.** Discovery scans the `session-state` directory under `COPILOT_HOME` or `~/.copilot`. The reader handles timestamped user messages, assistant activity, and tool execution from session event logs. Tool starts are classified once per call ID when present, and completion events contribute timing. Coverage is limited to this local CLI format.
+- **GitHub Copilot.** Discovery scans the `session-state` directory under `COPILOT_HOME` when set. Otherwise, the source build checks `~/.copilot` and `$XDG_STATE_HOME/.copilot` when configured. The reader handles timestamped user messages, assistant activity, and tool execution from session event logs. Tool starts are classified once per call ID when present, and completion events contribute timing. VS Code Agent Host histories can contribute through the same store. The shared log format has fixture coverage. Live VS Code Agent Host verification is pending.
 - **Checks.** The [adapter tests](../tests/local-providers.test.ts) cover discovery, duplicate imports, mixed OpenCode layouts, unreadable inputs, and canaries in session IDs and content. See the [source table](../README.md#local-history-sources) for explicit imports and the [tester guide](TESTER-GUIDE.md#test-opencode-or-github-copilot-cli) for testing those adapters.

@@ -84,7 +84,9 @@ pnpm cli --help
 
 ## CLI
 
-After `pnpm build`, run `pnpm cli` and open the printed URL to view your card. Add `--handle @yourname` to include a handle. Press Ctrl+C to stop the local preview server. The same source and year flags work for the card and the JSON stats report.
+Run `npx @beebombshell/agent-wrapped` and open the printed URL. From a checkout, run `pnpm build` and then `pnpm cli`. Press Ctrl+C to stop the local preview server. The same source and year flags work for the card and the JSON stats report.
+
+Set the name shown on your card with `--handle @yourname`. The current source build also asks for a handle in an interactive terminal. Press Enter to skip or pass `--no-handle` to bypass the prompt.
 
 Use **Download PNG** for a transparent 1020 × 1860 sticker, **Copy image** to paste it into another app, or open **More options** for **Download with backdrop** and **Image alt text**. PNGs are named `agent-wrapped-<year>-<archetype>.png`.
 
@@ -126,7 +128,7 @@ Each metric has per-provider coverage. Skipped records and unreadable inputs can
 
 ### Local history sources
 
-The table applies to version `0.2.0` and the repository build. If you run the CLI from a checkout with `pnpm cli`, run `pnpm build` first to enable the card preview. The published tester guide pins its own release.
+The table applies to version `0.2.1`. If you run the CLI from a checkout with `pnpm cli`, run `pnpm build` first to enable the card preview. The published tester guide pins its own release.
 
 | History source | Default discovery | Explicit `--logs` input |
 | --- | --- | --- |
@@ -135,9 +137,9 @@ The table applies to version `0.2.0` and the repository build. If you run the CL
 | Cursor desktop (`cursor`) | `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` on macOS | `state.vscdb` with the supported desktop chat schema |
 | Antigravity (`antigravity`) | CLI and IDE paths below | Conversation database or directory |
 | OpenCode (`opencode`) | `${XDG_DATA_HOME:-~/.local/share}/opencode/opencode.db`, overridable with `OPENCODE_DB` | SQLite file with `message` and `part`, or `session_message` and optional `session_part` |
-| GitHub Copilot CLI (`copilot`) | `${COPILOT_HOME:-~/.copilot}/session-state/<session-id>/events.jsonl` | `events.jsonl`, a session directory, or the `session-state` directory |
+| GitHub Copilot CLI (`copilot`) | `COPILOT_HOME/session-state` when set. Otherwise `~/.copilot/session-state`, plus `$XDG_STATE_HOME/.copilot/session-state` when configured | `events.jsonl`, a session directory, or the `session-state` directory |
 
-An absolute `OPENCODE_DB` selects that file. A relative value is resolved inside the OpenCode data directory. `OPENCODE_DB=:memory:` skips discovery. Copilot sessions from VS Code use this adapter when they write to the same local event store. `opencode` and `copilot` are also the provider IDs in the default JSON and the corresponding coverage entries when applicable.
+An absolute `OPENCODE_DB` selects that file. A relative value is resolved inside the OpenCode data directory. `OPENCODE_DB=:memory:` skips discovery. VS Code Agent Host import is experimental and requires sessions written to the compatible local event store. `opencode` and `copilot` are also the provider IDs in the default JSON and the corresponding coverage entries when applicable.
 
 #### Antigravity history support
 
@@ -175,7 +177,7 @@ The experimental standalone import measures recognized activity and flags incomp
 ## Privacy Guarantee (Design Contract)
 
 - `/ingest` passes word counts, a topic-change flag, and fixed allowlist counts from prompt text (`please`, `thanks`, `sorry`, `continue`, `areYouSure`, `why`).
-- The optional `@handle` comes from `--handle` and is capped at 20 characters.
+- The optional `@handle` comes from the user and is capped at 20 characters. The CLI does not look up account names.
 - Preview and export use the CLI’s loopback server. Agent Wrapped strips PNG metadata before download or clipboard export. **Share on X** puts the drafted text in an X URL when you open it.
 - The browser privacy test combines synthetic Codex, Claude, Cursor, and Antigravity histories. It checks for leaks in the preview and downloads and verifies that preview and export stay on loopback.
 
