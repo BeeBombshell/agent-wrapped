@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline/promises";
+import type { Interface } from "node:readline/promises";
 import type { Agent, LogSource, Provider } from "../ingest/index.js";
 import { SOURCE_LABELS, sourceProvider } from "./sources.js";
 
@@ -50,6 +50,7 @@ export async function approveSources(
   grants: readonly Agent[],
   revocations: readonly Agent[],
   options: { explicit: boolean; choose: boolean },
+  terminal?: Interface,
 ): Promise<LogSource[]> {
   const directory = consentDirectory();
   const providers = new Map(sources.map((source) => [sourceProvider(source), source.agent]));
@@ -86,8 +87,8 @@ export async function approveSources(
     choices.filter(({ consent }) => consent === true).map(({ provider }) => provider),
   );
   if (choices.length && (pending.length || options.choose)) {
-    if (process.stdin.isTTY && process.stderr.isTTY) {
-      included = await chooseSources(choices);
+    if (terminal) {
+      included = await chooseSources(choices, terminal);
       for (const { provider } of choices)
         await saveConsent(directory, provider, included.has(provider));
     } else {
@@ -102,36 +103,32 @@ export async function approveSources(
 
 async function chooseSources(
   choices: readonly { provider: Provider; consent: boolean | undefined }[],
+  terminal: Interface,
 ): Promise<Set<Provider>> {
   console.error("Detected local history sources:");
   for (const [index, { provider, consent }] of choices.entries()) {
     const saved = consent === undefined ? "" : consent ? " [included]" : " [excluded]";
     console.error(`  ${index + 1}. ${SOURCE_LABELS[provider]}${saved}`);
   }
-  const terminal = createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    while (true) {
-      const answer = (
-        await terminal.question(
-          "Include sources by number (e.g. 1,3), all, or none. Enter keeps saved choices: ",
-        )
+  while (true) {
+    const answer = (
+      await terminal.question(
+        "Choose sources by number (e.g. 1,3), all, or none. Enter keeps saved choices: ",
       )
-        .trim()
-        .toLowerCase();
-      if (!answer)
-        return new Set(choices.filter(({ consent }) => consent).map(({ provider }) => provider));
-      if (answer === "all") return new Set(choices.map(({ provider }) => provider));
-      if (answer === "none") return new Set();
-      const numbers = answer.split(/[ ,]+/);
-      if (numbers.every((value) => /^[1-9]\d*$/.test(value) && Number(value) <= choices.length)) {
-        const selected = new Set(numbers.map(Number));
-        return new Set(
-          choices.filter((_, index) => selected.has(index + 1)).map(({ provider }) => provider),
-        );
-      }
-      console.error("Enter the numbers shown above, all, or none.");
+    )
+      .trim()
+      .toLowerCase();
+    if (!answer)
+      return new Set(choices.filter(({ consent }) => consent).map(({ provider }) => provider));
+    if (answer === "all") return new Set(choices.map(({ provider }) => provider));
+    if (answer === "none") return new Set();
+    const numbers = answer.split(/[ ,]+/);
+    if (numbers.every((value) => /^[1-9]\d*$/.test(value) && Number(value) <= choices.length)) {
+      const selected = new Set(numbers.map(Number));
+      return new Set(
+        choices.filter((_, index) => selected.has(index + 1)).map(({ provider }) => provider),
+      );
     }
-  } finally {
-    terminal.close();
+    console.error("Enter the numbers shown above, all, or none.");
   }
 }

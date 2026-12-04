@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
+import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { selectArchetype } from "../archetypes/index.js";
 import { summarizeArchetype } from "../archetypes/summary.js";
@@ -36,18 +37,25 @@ Usage:
   agent-wrapped [options]
   agent-wrapped stats --json [options]
 
-Options:
+Card options:
   --year <YYYY>            Target calendar year (default: current local year)
+  --choose-sources        Review or change your saved sources
+  --handle <name>          Set the handle on your card (up to 20 characters)
+  --no-handle              Make a card without a handle prompt
+  --help, -h               Show this help message
+  --version, -v            Show version
+
+Advanced source and report options:
   --agent <name>           Filter to an agent (repeatable)
-                           Supported agents: ${AGENTS.join(", ")}
   --logs <agent=path>      Read only the specified typed sources (repeatable)
-  --choose-sources        Review which detected sources to include (interactive)
   --approve-agent <name>   Remember permission to read an agent locally (repeatable)
   --deny-agent <name>      Remember a decision to deny access (repeatable)
-  --handle <name>          Include an optional handle on the card (20 characters)
   --legacy-json            Use the Phase 1 JSON schema and counting rules for stats
-  --help, -h               Show this help message
-  --version, -v            Show version`);
+
+Supported local histories:
+${AGENTS.map((agent) => `  ${agent === "antigravity" ? "Antigravity" : SOURCE_LABELS[agent]} (--agent ${agent})`).join("\n")}
+
+Interactive previews ask for a handle. Press Enter to leave it off the card.`);
 }
 
 function parseAgent(value: string): Agent {
@@ -71,6 +79,7 @@ async function main(): Promise<void> {
       version: { type: "boolean", short: "v" },
       json: { type: "boolean" },
       handle: { type: "string" },
+      "no-handle": { type: "boolean" },
       year: { type: "string" },
       logs: { type: "string", multiple: true },
       agent: { type: "string", multiple: true },
@@ -91,8 +100,11 @@ async function main(): Promise<void> {
   }
   const stats = positionals.length === 1 && positionals[0] === "stats" && values.json;
   const preview = positionals.length === 0 && !values.json && !values["legacy-json"];
-  if ((!stats && !preview) || (stats && values.handle !== undefined)) {
+  if ((!stats && !preview) || (stats && (values.handle !== undefined || values["no-handle"]))) {
     throw new UsageError("Run agent-wrapped --help for usage.");
+  }
+  if (values.handle !== undefined && values["no-handle"]) {
+    throw new UsageError("Choose either --handle or --no-handle.");
   }
   if (values.year !== undefined && !/^[1-9]\d{3}$/.test(values.year)) {
     throw new UsageError("--year requires a four-digit calendar year.");
@@ -106,7 +118,8 @@ async function main(): Promise<void> {
     throw new UsageError("Choose either --approve-agent or --deny-agent for each agent.");
   }
   const choose = values["choose-sources"] === true;
-  if (choose && (!process.stdin.isTTY || !process.stderr.isTTY)) {
+  const interactive = process.stdin.isTTY && process.stderr.isTTY;
+  if (choose && !interactive) {
     throw new UsageError("--choose-sources requires an interactive terminal.");
   }
   if (choose && (grants.length || revocations.length)) {
@@ -128,11 +141,31 @@ async function main(): Promise<void> {
       ...discovered,
       ...antigravityPaths.map((path): LogSource => ({ agent: "antigravity", path })),
     ];
+    if (agents?.includes("copilot") && !sources.some(({ agent }) => agent === "copilot")) {
+      console.error(
+        "No local GitHub Copilot session logs found. Use --logs copilot=<path> to import a session directory or events.jsonl file.",
+      );
+    }
   }
-  const includedSources = await approveSources(sources, grants, revocations, {
-    explicit: explicitSources !== undefined,
-    choose,
-  });
+  let handle = values.handle;
+  let includedSources: LogSource[];
+  const terminal = interactive
+    ? createInterface({ input: process.stdin, output: process.stderr })
+    : undefined;
+  try {
+    includedSources = await approveSources(
+      sources,
+      grants,
+      revocations,
+      { explicit: explicitSources !== undefined, choose },
+      terminal,
+    );
+    if (preview && terminal && handle === undefined && !values["no-handle"]) {
+      handle = (await terminal.question("Handle for your card (Enter to skip): ")).trim();
+    }
+  } finally {
+    terminal?.close();
+  }
   const events = streamSessionEvents({
     year,
     sources: includedSources,
@@ -146,13 +179,27 @@ async function main(): Promise<void> {
   }
 
   if (previewPage) {
+    if (!sources.length) {
+      console.error(
+        "No supported history found. Open the empty-history card below or import a history with --logs.",
+      );
+    } else if (!includedSources.length) {
+      console.error("No histories selected. Use --choose-sources to review your choices.");
+    }
     const toPreview = (metrics: Metrics, coverage = "") => {
-      const { card } = selectArchetype(metrics, values.handle);
+      const { card } = selectArchetype(metrics, handle);
       return { card, summary: summarizeArchetype(card.archetype, metrics), coverage };
     };
     const placeholder = toPreview(createEmptyMetrics(year));
     const url = await previewPage(placeholder, async () => {
       const metrics = await computeStreamingMetrics(events, year);
+      if (includedSources.length && !metrics.providers.length) {
+        console.error(
+          events.report.missing
+            ? "Could not read usable activity from the selected histories. Check the paths or use --choose-sources."
+            : `No dated activity found for ${year}. Try another --year or review --choose-sources.`,
+        );
+      }
       const included = metrics.providers.map((provider) => SOURCE_LABELS[provider]);
       const approved = new Set(includedSources.map(sourceProvider));
       const excluded = new Set(
@@ -169,7 +216,7 @@ async function main(): Promise<void> {
         .join(" ");
       return toPreview(metrics, coverage);
     });
-    console.log(`Open your local card at ${url}\nPress Ctrl+C when finished.`);
+    console.log(`Open your local card at ${url}`);
     return;
   }
 
