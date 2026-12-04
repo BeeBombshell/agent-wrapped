@@ -9,6 +9,7 @@ export interface ArchetypeDesign {
   ink: string;
   tagline: string;
   arc?: boolean;
+  arcPath?: string;
   dark?: boolean;
   wordmarkMargin: number;
 }
@@ -86,6 +87,7 @@ export const ARCHETYPE_DESIGNS: Record<ArchetypeId, ArchetypeDesign> = {
     ink: "#3a0d00",
     tagline: "DON'T BREAK THE CHAIN",
     arc: true,
+    arcPath: "M41 165 A99 135 0 0 1 239 165",
     wordmarkMargin: 42,
   },
   diplomat: {

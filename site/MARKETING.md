@@ -28,17 +28,39 @@ The public site uses the original canvas structure. The landing page previews a 
 
 The production build includes the responsive layout, GitHub link, favicon, 1200 × 630 social image, and privacy page. The official X link appears when configured.
 
-## 4. Soft launch plan
+## 4. X and Reddit launch plan
 
-| When | What | Goal |
+**Campaign: Guess your archetype.** Show the mascots first. Ask people to guess their card, run Agent Wrapped, and reply with “guessed ___, got ___” and one stat they’re comfortable sharing. A wrong guess makes a good post on its own.
+
+| When | X | Reddit |
 |---|---|---|
-| Week -2 | Build in public: post mascot reveals (one archetype per post), no link yet | Build curiosity, find early followers |
-| Week -1 | Invite about 20 developers by DM to try it; ask for their card and one honest reaction | Catch bugs, get real cards to repost (with permission) |
-| Launch day | Announcement tweet + thread, post the landing page, share to relevant communities where self-promotion is allowed (read each community's rules first) | First 100 cards generated |
-| Week +1 | Repost user cards (with permission), publish the archetype distribution as a fun stat, fix the most common complaints | Keep the loop going |
-| Later | Show HN / Product Hunt only after the tool is stable on macOS, Windows and Linux | Wider reach |
+| Two days before | Post Night Owl, Streaker, Delegator, and Yak Shaver with “Pick your fighter. Your terminal gets the final vote.” | Invite a handful of developers you know to test it. Ask what they expected, what they got, and where they got stuck. |
+| Launch day | Pin the launch post with a short terminal-to-card reveal or a real card export. Put the install command and privacy explanation in the first reply. | Keep the first day open for launch replies and fixes. |
+| Day 2 | Quote a tester’s “guessed → got” reveal with permission. | Post a short, tailored write-up in the current r/ClaudeCode weekly showcase. Lead with local Claude Code history and the derived stats. |
+| Day 4 | Post the Streaker with “DON’T BREAK THE CHAIN. The egg knows how many weekends you worked.” Ask for one stat that surprised people. | Follow up in the original thread with a fix or an answer to a recurring question. |
+| Day 7 | Share three funny guess-versus-result pairs with permission, plus the most-requested fix. | Put the update in the original thread so readers can see what changed. |
 
-Principles: never DM-spam, never ask for likes, always credit people whose cards you repost, and never post someone's card without their OK.
+### X launch post
+
+> Pick your fighter. Your terminal gets the final vote.
+>
+> Agent Wrapped turns a year with your coding agent into one of 13 sticker cards. Guess yours, run it locally, and reply with “guessed ___, got ___.”
+>
+> #AgentWrapped https://wrapped.beebombshell.com
+
+First reply: `npx @beebombshell/agent-wrapped` · Pick which local histories to include. Session logs stay on your machine. Export a PNG if you want to show your card.
+
+### Reddit showcase comment
+
+> I built Agent Wrapped, an open-source CLI that gives your Claude Code year a sticker card. It asks which local logs it can read, then turns things like active days and streak length into one of 13 archetypes. The prompts stay on your machine. The Streaker is an egg with a calendar problem.
+>
+> I’d love feedback on one thing. If you guess your archetype before running it, what did you expect and which stat made the result feel right or wrong?
+>
+> Run `npx @beebombshell/agent-wrapped` or browse the sample cards at https://wrapped.beebombshell.com/gallery/.
+
+Use the current weekly showcase for a quick project drop. Lead with what you built, disclose that it’s yours, and stick around to answer questions about what gets read and how archetypes are picked. [r/ClaudeCode showcase format](https://www.reddit.com/r/ClaudeCode/comments/1y95wv2/weekly_showcase_thread_what_are_you_building_with/) · [Reddit’s guidance on community promotion rules](https://support.reddithelp.com/hc/en-us/articles/28012014962580-How-do-I-keep-spam-out-of-my-community)
+
+For week one, aim for 20 public guess-and-reveal replies and five actionable tester reports. Use channel-tagged landing links and count command copies if site analytics are enabled. Count public card shares by hand. Label any archetype tally as cards people chose to share.
 
 ## 5. Tweet bank
 

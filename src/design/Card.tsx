@@ -7,7 +7,11 @@ import { Mascot } from "./Mascot.js";
 import { CARD_SHAPES, formatBorderRadius, innerRadii, wordmarkOffset } from "./shapes.js";
 import { CARD_DIMENSIONS, COPY_LIMITS, GRID_OVERLAY, TYPOGRAPHY } from "./tokens.js";
 
-function CardTagline({ arc, tagline }: Pick<ArchetypeDesign, "arc" | "tagline">) {
+function CardTagline({
+  arc,
+  arcPath,
+  tagline,
+}: Pick<ArchetypeDesign, "arc" | "arcPath" | "tagline">) {
   const pathId = useId();
 
   if (!arc) {
@@ -25,7 +29,7 @@ function CardTagline({ arc, tagline }: Pick<ArchetypeDesign, "arc" | "tagline">)
       aria-label={tagline}
     >
       <defs>
-        <path id={pathId} d="M14.4 139.5 A126.6 126.6 0 0 1 265.6 139.5" />
+        <path id={pathId} d={arcPath ?? "M14.4 139.5 A126.6 126.6 0 0 1 265.6 139.5"} />
       </defs>
       <text textAnchor="middle">
         <textPath href={`#${pathId}`} startOffset="50%">
@@ -82,7 +86,7 @@ export function Card({
   ref?: Ref<HTMLElement>;
 }) {
   const { archetype, handle, ingredients, stats, year } = model;
-  const { arc, body, checker, dark, ink, name, nameSize, panel, tagline, wordmarkMargin } =
+  const { arc, arcPath, body, checker, dark, ink, name, nameSize, panel, tagline, wordmarkMargin } =
     archetypeConfig;
   const shape = CARD_SHAPES[archetype];
   const bottom = Math.max(
@@ -129,7 +133,7 @@ export function Card({
           ),
         }}
       >
-        <CardTagline arc={arc ?? false} tagline={tagline} />
+        <CardTagline arc={arc} arcPath={arcPath} tagline={tagline} />
         <Mascot
           name={name}
           body={body}
