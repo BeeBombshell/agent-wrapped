@@ -6,12 +6,20 @@ import {
   availableHalfWidth,
   CARD_DIMENSIONS,
   CARD_SHAPES,
+  HORIZONTAL_LAYOUT,
+  horizontalShape,
+  horizontalWordmarkOffset,
   innerCornerRadius,
   LOCAL_FONT_ASSETS,
   TYPOGRAPHY,
   wordmarkOffset,
 } from "../src/design/index.js";
-import { EXPORT_SPEC, formatCardAltText, formatExportFilename } from "../src/export/index.js";
+import {
+  EXPORT_SPEC,
+  exportSpec,
+  formatCardAltText,
+  formatExportFilename,
+} from "../src/export/index.js";
 import { ALLOWLISTED_PHRASES, computeMetrics } from "../src/metrics/index.js";
 
 describe("scaffold contracts and design invariants", () => {
@@ -43,6 +51,42 @@ describe("scaffold contracts and design invariants", () => {
         TYPOGRAPHY.wordmarkMinHalfWidthPx,
       );
     }
+  });
+
+  it("halves each silhouette's corners for the horizontal card and clears its wordmark", () => {
+    expect(horizontalShape(CARD_SHAPES["night-owl"]).outer).toEqual([85, 85, 12, 12]);
+    expect(horizontalShape(CARD_SHAPES.streaker)).toMatchObject({
+      outer: [85, 85, 85, 85],
+      outerVertical: [150, 150, 100, 100],
+    });
+    const { columnInset, columnWidth } = HORIZONTAL_LAYOUT;
+    for (const shape of Object.values(CARD_SHAPES)) {
+      const { outer, outerVertical = outer } = horizontalShape(shape);
+      const radiusX = innerCornerRadius(outer[2]);
+      const radiusY = innerCornerRadius(outerVertical[2]);
+      const inset =
+        CARD_DIMENSIONS.panelWidth / 2 -
+        availableHalfWidth(radiusX, horizontalWordmarkOffset(shape), radiusY);
+      expect(columnInset + columnWidth / 2 - inset, shape.id).toBeGreaterThanOrEqual(
+        TYPOGRAPHY.wordmarkMinHalfWidthPx,
+      );
+    }
+  });
+
+  it("swaps the export size and names the file for the horizontal card", () => {
+    expect(exportSpec()).toBe(EXPORT_SPEC);
+    expect(exportSpec("horizontal")).toMatchObject({
+      cssWidth: 620,
+      cssHeight: 340,
+      pixelWidth: 1860,
+      pixelHeight: 1020,
+      scale: 3,
+    });
+    expect(HORIZONTAL_LAYOUT).toMatchObject({ width: 620, height: 340 });
+    expect(formatExportFilename(2026, "night-owl", "horizontal")).toBe(
+      "agent-wrapped-2026-night-owl-horizontal.png",
+    );
+    expect(formatExportFilename(2026, "night-owl")).toBe("agent-wrapped-2026-night-owl.png");
   });
 
   it("keeps local Bowlby One and JetBrains Mono font assets on disk", () => {

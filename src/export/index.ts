@@ -1,4 +1,5 @@
 import type { ArchetypeId } from "../archetypes/types.js";
+import type { CardOrientation } from "../design/tokens.js";
 
 export const EXPORT_SPEC = {
   cssWidth: 340,
@@ -9,8 +10,25 @@ export const EXPORT_SPEC = {
   maxBytes: 600 * 1024,
 } as const;
 
-export function formatExportFilename(year: number, archetype: ArchetypeId): string {
-  return `agent-wrapped-${year}-${archetype}.png`;
+/** The horizontal card swaps the vertical card's width and height. */
+export function exportSpec(orientation: CardOrientation = "vertical") {
+  if (orientation === "vertical") return EXPORT_SPEC;
+  const { cssWidth, cssHeight, pixelWidth, pixelHeight } = EXPORT_SPEC;
+  return {
+    ...EXPORT_SPEC,
+    cssWidth: cssHeight,
+    cssHeight: cssWidth,
+    pixelWidth: pixelHeight,
+    pixelHeight: pixelWidth,
+  };
+}
+
+export function formatExportFilename(
+  year: number,
+  archetype: ArchetypeId,
+  orientation: CardOrientation = "vertical",
+): string {
+  return `agent-wrapped-${year}-${archetype}${orientation === "horizontal" ? "-horizontal" : ""}.png`;
 }
 
 export function formatCardAltText(params: {

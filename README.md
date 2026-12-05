@@ -90,6 +90,8 @@ Set the name shown on your card with `--handle @yourname`. The current source bu
 
 Use **Download PNG** for a transparent 1020 × 1860 sticker, **Copy image** to paste it into another app, or open **More options** for **Download with backdrop** and **Image alt text**. PNGs are named `agent-wrapped-<year>-<archetype>.png`.
 
+The layout button beside the card switches between the vertical card and a horizontal one, with the mascot and name on the left and the stats on the right. Downloads, copies, and shares use the layout on screen. The horizontal PNG is 1860 × 1020 and its filename ends in `-horizontal.png`.
+
 **Share on X** copies your sticker when the browser allows it and opens a draft with your archetype, year, and up to two stats from your card. Paste the sticker into the composer, or use **Download PNG** to attach it as a file. **Explore all archetypes** opens the public gallery.
 
 When Agent Wrapped finds local history sources that need permission, it lists the detected sources before opening their logs. Enter source numbers such as `1,3`, or choose `all` or `none`. Agent Wrapped combines the selected sources into one report and remembers the choices under `${XDG_CONFIG_HOME:-~/.config}/agent-wrapped/consent`. Run with `--choose-sources` to review or change your selections.

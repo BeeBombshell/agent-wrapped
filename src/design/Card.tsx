@@ -4,14 +4,28 @@ import { PUBLIC_SITE_HOST } from "../public-site.js";
 import { ARCHETYPE_DESIGNS, type ArchetypeDesign } from "./archetypes.js";
 import { MASCOT_EXPRESSIONS } from "./expressions.js";
 import { Mascot } from "./Mascot.js";
-import { CARD_SHAPES, formatBorderRadius, innerRadii, wordmarkOffset } from "./shapes.js";
-import { CARD_DIMENSIONS, COPY_LIMITS, GRID_OVERLAY, TYPOGRAPHY } from "./tokens.js";
+import {
+  CARD_SHAPES,
+  formatBorderRadius,
+  horizontalShape,
+  horizontalWordmarkOffset,
+  innerRadii,
+  wordmarkOffset,
+} from "./shapes.js";
+import {
+  CARD_DIMENSIONS,
+  type CardOrientation,
+  COPY_LIMITS,
+  GRID_OVERLAY,
+  HORIZONTAL_LAYOUT,
+  TYPOGRAPHY,
+} from "./tokens.js";
 
-function CardTagline({ design }: { design: ArchetypeDesign }) {
-  const { arc, arcPath, tagline } = design;
+function CardTagline({ design, pill }: { design: ArchetypeDesign; pill: boolean }) {
+  const { arcPath, tagline } = design;
   const pathId = useId();
 
-  if (!arc) {
+  if (pill) {
     return <p className="wrapped-card__pill">{tagline}</p>;
   }
 
@@ -76,20 +90,32 @@ function CardName({ name, size }: { name: string; size: number }) {
 export function Card({
   model,
   archetypeConfig = ARCHETYPE_DESIGNS[model.archetype],
+  orientation = "vertical",
   ref,
 }: {
   model: CardModel;
   archetypeConfig?: ArchetypeDesign;
+  orientation?: CardOrientation;
   ref?: Ref<HTMLElement>;
 }) {
   const { archetype, handle, ingredients, stats, year } = model;
   const { arc, body, checker, dark, ink, name, nameSize, panel, wordmarkMargin } = archetypeConfig;
-  const shape = CARD_SHAPES[archetype];
-  const bottom = Math.max(
-    wordmarkOffset(shape) + TYPOGRAPHY.wordmarkDescenderAllowancePx - TYPOGRAPHY.siteLineHeightPx,
-    CARD_DIMENSIONS.panelBottomPadding + wordmarkMargin - TYPOGRAPHY.siteLineHeightPx,
-    wordmarkOffset(shape, TYPOGRAPHY.siteMinHalfWidthPx) + 3,
-  );
+  const horizontal = orientation === "horizontal";
+  const vertical = CARD_SHAPES[archetype];
+  const shape = horizontal ? horizontalShape(vertical) : vertical;
+  const pill = horizontal || !arc;
+  const siteLift = TYPOGRAPHY.wordmarkDescenderAllowancePx - TYPOGRAPHY.siteLineHeightPx;
+  const bottom = horizontal
+    ? Math.max(
+        horizontalWordmarkOffset(vertical) + siteLift,
+        horizontalWordmarkOffset(vertical, TYPOGRAPHY.siteMinHalfWidthPx) + 3,
+        HORIZONTAL_LAYOUT.footerBottom,
+      )
+    : Math.max(
+        wordmarkOffset(vertical) + siteLift,
+        CARD_DIMENSIONS.panelBottomPadding + wordmarkMargin - TYPOGRAPHY.siteLineHeightPx,
+        wordmarkOffset(vertical, TYPOGRAPHY.siteMinHalfWidthPx) + 3,
+      );
   const variables = {
     "--card-panel": panel,
     "--card-check-a": checker[0],
@@ -98,8 +124,8 @@ export function Card({
     "--card-display": TYPOGRAPHY.displayFont,
     "--card-mono": TYPOGRAPHY.monoFont,
     "--card-grid": dark ? GRID_OVERLAY.darkPanel : GRID_OVERLAY.lightPanel,
-    "--card-width": `${CARD_DIMENSIONS.width}px`,
-    "--card-height": `${CARD_DIMENSIONS.height}px`,
+    "--card-width": `${horizontal ? HORIZONTAL_LAYOUT.width : CARD_DIMENSIONS.width}px`,
+    "--card-height": `${horizontal ? HORIZONTAL_LAYOUT.height : CARD_DIMENSIONS.height}px`,
     "--card-inset": `${CARD_DIMENSIONS.borderThickness}px`,
     "--card-check-size": `${CARD_DIMENSIONS.checkerTilePx}px`,
     "--card-grid-size": `${CARD_DIMENSIONS.gridTilePx}px`,
@@ -107,8 +133,63 @@ export function Card({
     "--card-footer-bottom": `${bottom}px`,
     "--card-wordmark-size": `${TYPOGRAPHY.wordmarkSizePx}px`,
     "--card-site-line-height": `${TYPOGRAPHY.siteLineHeightPx}px`,
+    ...(horizontal && {
+      "--card-column-inset": `${HORIZONTAL_LAYOUT.columnInset}px`,
+      "--card-column-width": `${HORIZONTAL_LAYOUT.columnWidth}px`,
+    }),
     borderRadius: formatBorderRadius(shape.outer, shape.outerVertical),
   } as CSSProperties;
+
+  const tagline = <CardTagline design={archetypeConfig} pill={pill} />;
+  const mascot = (
+    <Mascot
+      name={name}
+      body={body}
+      arc={!pill}
+      renderExpression={MASCOT_EXPRESSIONS[archetype]}
+      {...(horizontal && {
+        size: { width: HORIZONTAL_LAYOUT.mascotWidth, height: HORIZONTAL_LAYOUT.mascotHeight },
+      })}
+    />
+  );
+  const title = (
+    <>
+      <div className="wrapped-card__meta">
+        <span>THE · EST {year}</span>
+        {handle && (
+          <span className="wrapped-card__handle">
+            @{Array.from(handle).slice(0, COPY_LIMITS.handleMaxChars).join("")}
+          </span>
+        )}
+      </div>
+      <CardName name={name} size={nameSize} />
+    </>
+  );
+  const facts = (
+    <>
+      <dl className="wrapped-card__stats">
+        {stats.map(({ label, value }) => (
+          <div className="wrapped-card__stat" key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="wrapped-card__ingredients">
+        <strong>INGREDIENTS:</strong> {ingredients}
+      </p>
+    </>
+  );
+  const footer = (
+    <div className="wrapped-card__footer">
+      <p className="wrapped-card__wordmark" data-card-wordmark>
+        WRAPPED
+      </p>
+      <p className="wrapped-card__site" data-card-site>
+        {PUBLIC_SITE_HOST}
+      </p>
+    </div>
+  );
 
   return (
     <article
@@ -116,7 +197,8 @@ export function Card({
       className="wrapped-card"
       data-card
       data-archetype={archetype}
-      data-tagline={arc ? "arc" : "pill"}
+      data-tagline={pill ? "pill" : "arc"}
+      data-orientation={orientation}
       style={variables}
     >
       <div
@@ -129,41 +211,27 @@ export function Card({
           ),
         }}
       >
-        <CardTagline design={archetypeConfig} />
-        <Mascot
-          name={name}
-          body={body}
-          arc={arc ?? false}
-          renderExpression={MASCOT_EXPRESSIONS[archetype]}
-        />
-        <div className="wrapped-card__meta">
-          <span>THE · EST {year}</span>
-          {handle && (
-            <span className="wrapped-card__handle">
-              @{Array.from(handle).slice(0, COPY_LIMITS.handleMaxChars).join("")}
-            </span>
-          )}
-        </div>
-        <CardName name={name} size={nameSize} />
-        <dl className="wrapped-card__stats">
-          {stats.map(({ label, value }) => (
-            <div className="wrapped-card__stat" key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
+        {horizontal ? (
+          <>
+            <div className="wrapped-card__lead">
+              {tagline}
+              {mascot}
+              {title}
             </div>
-          ))}
-        </dl>
-        <p className="wrapped-card__ingredients">
-          <strong>INGREDIENTS:</strong> {ingredients}
-        </p>
-        <div className="wrapped-card__footer">
-          <p className="wrapped-card__wordmark" data-card-wordmark>
-            WRAPPED
-          </p>
-          <p className="wrapped-card__site" data-card-site>
-            {PUBLIC_SITE_HOST}
-          </p>
-        </div>
+            <div className="wrapped-card__facts">
+              {facts}
+              {footer}
+            </div>
+          </>
+        ) : (
+          <>
+            {tagline}
+            {mascot}
+            {title}
+            {facts}
+            {footer}
+          </>
+        )}
       </div>
     </article>
   );

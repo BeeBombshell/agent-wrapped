@@ -3,6 +3,7 @@ import type { PreviewBootstrap } from "../cli/preview.js";
 import { ARCHETYPE_DESIGNS } from "../design/archetypes.js";
 import { Card } from "../design/Card.js";
 import { SCREEN_ACCENTS } from "../design/screen.js";
+import type { CardOrientation } from "../design/tokens.js";
 import { CardExport } from "./CardExport.js";
 import "./preview.css";
 import "./reveal.css";
@@ -14,6 +15,7 @@ export function CardScreen({ bootstrap }: { bootstrap: PreviewBootstrap }) {
   const [{ data, loading }, setPreview] = useState(bootstrap);
   const [theme, setTheme] = useState(bootstrap.theme);
   const [reveal, setReveal] = useState(() => !window.matchMedia(reducedMotion).matches);
+  const [orientation, setOrientation] = useState<CardOrientation>("vertical");
   const card = useRef<HTMLElement>(null);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<number>(0);
@@ -81,6 +83,7 @@ export function CardScreen({ bootstrap }: { bootstrap: PreviewBootstrap }) {
   const { name, panel, body } = ARCHETYPE_DESIGNS[archetype];
   const [light, lightText, dark] = SCREEN_ACCENTS[archetype];
   const revealing = reveal && !loading;
+  const otherOrientation = orientation === "vertical" ? "horizontal" : "vertical";
   const colors = {
     "--accent-light": light,
     "--accent-light-text": lightText,
@@ -93,6 +96,7 @@ export function CardScreen({ bootstrap }: { bootstrap: PreviewBootstrap }) {
     <div
       className="card-screen"
       data-theme={theme}
+      data-orientation={orientation}
       data-revealing={revealing || undefined}
       data-loading={loading || undefined}
       style={colors}
@@ -140,23 +144,48 @@ export function CardScreen({ bootstrap }: { bootstrap: PreviewBootstrap }) {
       <main className="card-screen__main" aria-busy={loading}>
         <div className="card-screen__stage">
           <div className="card-screen__float" aria-hidden={loading || undefined}>
-            <Card model={model} ref={card} />
+            <Card model={model} orientation={orientation} ref={card} />
           </div>
           {!loading && (
-            <button
-              className="card-screen__replay"
-              type="button"
-              aria-label={revealing ? "Skip reveal" : "Replay reveal"}
-              title={revealing ? "Skip reveal" : "Replay reveal"}
-              onClick={() => setReveal(!revealing)}
-            >
-              <span aria-hidden="true" data-hidden={!revealing || undefined}>
-                »
-              </span>
-              <span aria-hidden="true" data-hidden={revealing || undefined}>
-                ↻
-              </span>
-            </button>
+            <div className="card-screen__tools">
+              <button
+                className="card-screen__layout"
+                type="button"
+                aria-label={`Switch to ${otherOrientation} card`}
+                title={`Switch to ${otherOrientation} card`}
+                onClick={() => setOrientation(otherOrientation)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {otherOrientation === "horizontal" ? (
+                    <>
+                      <rect x="2.5" y="6" width="19" height="12" rx="3" />
+                      <circle cx="8" cy="12" r="1.9" />
+                      <path d="M13 10.5h5M13 13.5h5" />
+                    </>
+                  ) : (
+                    <>
+                      <rect x="6" y="2.5" width="12" height="19" rx="3" />
+                      <circle cx="12" cy="8" r="1.9" />
+                      <path d="M9.5 13h5M9.5 16h5" />
+                    </>
+                  )}
+                </svg>
+              </button>
+              <button
+                className="card-screen__replay"
+                type="button"
+                aria-label={revealing ? "Skip reveal" : "Replay reveal"}
+                title={revealing ? "Skip reveal" : "Replay reveal"}
+                onClick={() => setReveal(!revealing)}
+              >
+                <span aria-hidden="true" data-hidden={!revealing || undefined}>
+                  »
+                </span>
+                <span aria-hidden="true" data-hidden={revealing || undefined}>
+                  ↻
+                </span>
+              </button>
+            </div>
           )}
         </div>
         <div className="card-screen__intro">
@@ -172,7 +201,12 @@ export function CardScreen({ bootstrap }: { bootstrap: PreviewBootstrap }) {
                 <p className="card-screen__copy">{summary}</p>
                 {coverage && <p className="card-screen__coverage">{coverage}</p>}
               </div>
-              <CardExport model={model} card={card} showToast={showToast} />
+              <CardExport
+                model={model}
+                orientation={orientation}
+                card={card}
+                showToast={showToast}
+              />
             </>
           )}
         </div>

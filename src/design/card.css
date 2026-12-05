@@ -184,3 +184,53 @@
   .wrapped-card__footer {
   bottom: calc(var(--card-footer-bottom) + 0.5px);
 }
+
+/*
+ * Horizontal card: the tagline, mascot, and name on the left, and the stats,
+ * ingredients, and wordmark on the right. Each column positions its own contents.
+ */
+.wrapped-card__lead,
+.wrapped-card__facts {
+  box-sizing: border-box;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--card-column-width);
+}
+
+/* The name sits on the same line as the wordmark across the card. */
+.wrapped-card__lead {
+  left: var(--card-column-inset);
+  justify-content: flex-end;
+  padding-bottom: calc(var(--card-footer-bottom) + var(--card-site-line-height));
+}
+
+/* The stats are centered in the space above the wordmark and site line. */
+.wrapped-card__facts {
+  right: var(--card-column-inset);
+  justify-content: center;
+  padding: 18px 0
+    calc(var(--card-footer-bottom) + var(--card-site-line-height) + var(--card-wordmark-size) + 9px);
+}
+
+.wrapped-card[data-orientation="horizontal"] .wrapped-card__pill {
+  top: 14px;
+}
+
+.wrapped-card[data-orientation="horizontal"] .wrapped-card__mascot {
+  top: 36px;
+}
+
+.wrapped-card[data-orientation="horizontal"] .wrapped-card__meta {
+  margin-top: 0;
+}
+
+.wrapped-card[data-orientation="horizontal"] .wrapped-card__name {
+  margin: 6px 0 0;
+}
+
+.wrapped-card[data-orientation="horizontal"] .wrapped-card__stat {
+  padding: 4px 0 6px;
+}

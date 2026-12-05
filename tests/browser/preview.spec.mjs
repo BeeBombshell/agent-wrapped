@@ -847,3 +847,147 @@ test("the coverage note identifies a detected Antigravity IDE folder", async ({ 
     { home },
   );
 });
+
+test.describe("horizontal card", () => {
+  test.use({ deviceScaleFactor: 1, reducedMotion: "reduce" });
+
+  for (const archetype of archetypes) {
+    test(`lays out ${archetype} in two columns inside its silhouette and downloads it @export`, async ({
+      page,
+    }) => {
+      await withPreview(
+        ["--approve-agent", "codex", "--logs", `codex=${join(fixtures, archetype)}`],
+        async (url) => {
+          await page.goto(url);
+          await page.getByRole("button", { name: "Switch to horizontal card" }).click();
+          const card = page.locator(`[data-card][data-archetype="${archetype}"]`);
+          await expect(card).toHaveAttribute("data-orientation", "horizontal");
+          await expect(page.getByRole("button", { name: "Switch to vertical card" })).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+
+          const layout = await card.evaluate((element) => {
+            // Measure the card flat, without the preview's tilt and scale.
+            element.closest(".card-screen__float").style.transform = "none";
+            const panel = element.querySelector("[data-card-panel]");
+            const bounds = panel.getBoundingClientRect();
+            const [topLeft, topRight, bottomRight, bottomLeft] = [
+              "borderTopLeftRadius",
+              "borderTopRightRadius",
+              "borderBottomRightRadius",
+              "borderBottomLeftRadius",
+            ].map((corner) => {
+              const [x, y = x] = getComputedStyle(panel)[corner].split(" ").map(Number.parseFloat);
+              return { x, y };
+            });
+            // True when a point this far in from a corner is cut off by its curve.
+            const outside = (dx, dy, { x, y }) =>
+              dx < x && dy < y && ((x - dx) / x) ** 2 + ((y - dy) / y) ** 2 > 1;
+            const clipped = [
+              ".wrapped-card__meta",
+              "[data-card-name]",
+              ".wrapped-card__stat",
+              ".wrapped-card__ingredients",
+              "[data-card-wordmark]",
+              "[data-card-site]",
+            ].flatMap((selector) =>
+              [...element.querySelectorAll(selector)]
+                .filter((node) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(node);
+                  const text = range.getBoundingClientRect();
+                  // The display font's text bounds are taller than its glyphs and line box.
+                  const line = node.getBoundingClientRect();
+                  const left = text.left - bounds.left;
+                  const top = Math.max(text.top, line.top) - bounds.top;
+                  const right = bounds.right - text.right;
+                  const bottom = bounds.bottom - Math.min(text.bottom, line.bottom);
+                  return (
+                    Math.min(left, top, right, bottom) < 0 ||
+                    outside(left, top, topLeft) ||
+                    outside(right, top, topRight) ||
+                    outside(right, bottom, bottomRight) ||
+                    outside(left, bottom, bottomLeft)
+                  );
+                })
+                .map(() => selector),
+            );
+            const box = (selector) => element.querySelector(selector).getBoundingClientRect();
+            return {
+              size: [element.offsetWidth, element.offsetHeight],
+              clipped,
+              nameShown:
+                element.querySelector("[data-card-name]").scrollWidth <=
+                box("[data-card-name]").width,
+              mascotAboveName: box(".wrapped-card__mascot").top < box("[data-card-name]").top,
+              nameLeftOfStats: box("[data-card-name]").right <= box(".wrapped-card__stats").left,
+              statsAboveWordmark:
+                box(".wrapped-card__ingredients").bottom <= box("[data-card-wordmark]").top,
+            };
+          });
+          expect(layout, archetype).toEqual({
+            size: [620, 340],
+            clipped: [],
+            nameShown: true,
+            mascotAboveName: true,
+            nameLeftOfStats: true,
+            statsAboveWordmark: true,
+          });
+
+          const png = PNG.sync.read(
+            await downloadBytes(
+              page,
+              "Download PNG",
+              `agent-wrapped-2026-${archetype}-horizontal.png`,
+            ),
+          );
+          expect([png.width, png.height]).toEqual([1860, 1020]);
+          for (const [x, y] of [
+            [0, 0],
+            [png.width - 1, 0],
+            [png.width - 1, png.height - 1],
+            [0, png.height - 1],
+          ]) {
+            expect(pixel(png, x, y)[3], archetype).toBe(0);
+          }
+          expect(pixel(png, png.width / 2, png.height / 2)[3], archetype).toBe(255);
+        },
+      );
+    });
+  }
+
+  for (const [layout, viewport] of Object.entries({
+    desktop: { width: 1280, height: 800 },
+    mobile: { width: 390, height: 844 },
+  })) {
+    test(`fits the ${layout} stage and switches back to the vertical card`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await withPreview(nightOwlArgs(), async (url) => {
+        await page.goto(url);
+        await page.getByRole("button", { name: "Switch to horizontal card" }).click();
+        const fit = await page.locator("[data-card]").evaluate((card) => {
+          const { left, right, bottom } = card.getBoundingClientRect();
+          const tools = document.querySelector(".card-screen__tools").getBoundingClientRect();
+          return {
+            inside: left >= 0 && right <= window.innerWidth,
+            clearOfButtons: bottom <= tools.top || right <= tools.left,
+            scrolls: document.documentElement.scrollWidth > window.innerWidth,
+          };
+        });
+        expect(fit).toEqual({ inside: true, clearOfButtons: true, scrolls: false });
+
+        await page.getByRole("button", { name: "Switch to vertical card" }).click();
+        const card = page.locator("[data-card]");
+        await expect(card).toHaveAttribute("data-orientation", "vertical");
+        expect(
+          await card.evaluate((element) => [element.offsetWidth, element.offsetHeight]),
+        ).toEqual([340, 620]);
+        const download = await downloadCard(
+          page,
+          "Download PNG",
+          "agent-wrapped-2026-night-owl.png",
+        );
+        expect(pixel(download, 0, 0)[3]).toBe(0);
+      });
+    });
+  }
+});

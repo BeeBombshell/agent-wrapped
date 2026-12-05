@@ -1,6 +1,7 @@
 import { type RefObject, useState } from "react";
 import type { CardModel } from "../archetypes/types.js";
 import { ARCHETYPE_DESIGNS } from "../design/archetypes.js";
+import type { CardOrientation } from "../design/tokens.js";
 import { formatCardAltText, formatExportFilename } from "../export/index.js";
 import { PUBLIC_SITE } from "../public-site.js";
 
@@ -8,10 +9,12 @@ const STICKER_COPIED = "Sticker copied. Don’t forget to paste it into your X d
 
 export function CardExport({
   model,
+  orientation,
   card,
   showToast,
 }: {
   model: CardModel;
+  orientation: CardOrientation;
   card: RefObject<HTMLElement | null>;
   showToast: (message: string, persistent?: boolean) => void;
 }) {
@@ -71,7 +74,7 @@ export function CardExport({
         const url = URL.createObjectURL(await image);
         const link = document.createElement("a");
         link.href = url;
-        link.download = formatExportFilename(model.year, model.archetype);
+        link.download = formatExportFilename(model.year, model.archetype, orientation);
         document.body.append(link);
         link.click();
         link.remove();

@@ -9,6 +9,25 @@ export const CARD_DIMENSIONS = {
   gridTilePx: 22,
 } as const;
 
+export type CardOrientation = "vertical" | "horizontal";
+
+/**
+ * The horizontal card has two upright columns: the tagline, mascot, and name on the
+ * left, and the stats, ingredients, and wordmark on the right.
+ */
+export const HORIZONTAL_LAYOUT = {
+  width: CARD_DIMENSIONS.height,
+  height: CARD_DIMENSIONS.width,
+  radiusScale: 0.5,
+  // Both columns sit this far inside the panel and are this wide.
+  columnInset: 22,
+  columnWidth: 260,
+  mascotWidth: 245,
+  mascotHeight: 189,
+  // The site line sits at least this far above the panel edge.
+  footerBottom: 12,
+} as const;
+
 export const TYPOGRAPHY = {
   displayFont: "'Bowlby One', sans-serif",
   monoFont: "'JetBrains Mono', monospace",
