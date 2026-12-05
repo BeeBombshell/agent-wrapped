@@ -203,10 +203,23 @@ body:has(.card-screen) {
   visibility: hidden;
 }
 
-.card-screen__replay {
+/* Stacked beside the vertical card, and side by side under the horizontal one. */
+.card-screen__tools {
   position: absolute;
   right: 0;
   bottom: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-screen[data-orientation="horizontal"] .card-screen__tools {
+  flex-direction: row;
+  gap: 8px;
+}
+
+.card-screen__layout,
+.card-screen__replay {
   display: grid;
   place-items: center;
   width: 44px;
@@ -215,6 +228,22 @@ body:has(.card-screen) {
   border: 0;
   border-radius: 50%;
   background: var(--page);
+}
+
+.card-screen__layout svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card-screen__layout circle {
+  fill: currentColor;
+  stroke: none;
 }
 
 .card-screen__replay span {
@@ -231,8 +260,33 @@ body:has(.card-screen) {
     sans-serif;
 }
 
+.card-screen__layout:hover,
 .card-screen__replay:hover {
   color: var(--accent-text);
+}
+
+/* The horizontal card is wider than its column, so it scales to fit the stage. */
+.card-screen[data-orientation="horizontal"] {
+  /* tan(atan2(a, b)) divides two lengths. 660px is the tilted card with a margin. */
+  --card-scale: min(1, tan(atan2(100cqi, 660px)));
+}
+
+.card-screen[data-orientation="horizontal"] .card-screen__stage {
+  container-type: inline-size;
+  height: auto;
+  max-height: 464px;
+  aspect-ratio: 660 / 464;
+}
+
+/* Leaves a strip under the card for the layout and replay buttons. */
+.card-screen[data-orientation="horizontal"] .card-screen__float {
+  top: calc(50% - 22px);
+}
+
+@media (min-width: 801px) {
+  .card-screen[data-orientation="horizontal"] .card-screen__main {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 1.3fr);
+  }
 }
 
 .card-screen__eyebrow {
@@ -431,7 +485,7 @@ body:has(.card-screen) {
     height: 125%;
   }
 
-  .card-screen__replay {
+  .card-screen__tools {
     right: max(-12px, calc(50% - 176px));
     bottom: -4px;
   }

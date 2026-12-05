@@ -1,6 +1,6 @@
 import cardCss from "../design/card.css?raw";
 import fontsCss from "../design/fonts.css?raw";
-import { EXPORT_SPEC } from "./index.js";
+import { exportSpec } from "./index.js";
 import { stripPngMetadata } from "./png.js";
 
 const fontUrls = import.meta.glob<string>("../design/fonts/*.woff2", {
@@ -20,7 +20,9 @@ const EXPORT_BACKDROP = "#f2efe9";
 export async function captureCard(card: HTMLElement, withBackdrop = false): Promise<Blob> {
   await document.fonts.ready;
 
-  const { cssWidth, pixelWidth, pixelHeight, scale } = EXPORT_SPEC;
+  const { cssWidth, pixelWidth, pixelHeight, scale } = exportSpec(
+    card.dataset.orientation === "horizontal" ? "horizontal" : "vertical",
+  );
   const wrapper = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
   // WebKit does not scale HTML in an SVG image through the SVG viewBox.
   wrapper.style.cssText = `width: ${cssWidth}px; transform: scale(${scale}); transform-origin: top left;`;

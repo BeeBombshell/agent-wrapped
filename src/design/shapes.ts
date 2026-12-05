@@ -1,5 +1,5 @@
 import type { ArchetypeId } from "../archetypes/types.js";
-import { CARD_DIMENSIONS, TYPOGRAPHY } from "./tokens.js";
+import { CARD_DIMENSIONS, HORIZONTAL_LAYOUT, TYPOGRAPHY } from "./tokens.js";
 
 /** [top-left, top-right, bottom-right, bottom-left] in px */
 export type CornerRadii = readonly [number, number, number, number];
@@ -95,6 +95,45 @@ export const CARD_SHAPES: Record<ArchetypeId, CardShape> = {
     outer: [170, 170, 100, 100],
   },
 };
+
+function scaleRadii(radii: CornerRadii, scale: number): CornerRadii {
+  return [radii[0] * scale, radii[1] * scale, radii[2] * scale, radii[3] * scale];
+}
+
+/**
+ * The horizontal card keeps each silhouette's corners in place with smaller radii,
+ * so two upright columns fit inside the shorter panel.
+ */
+export function horizontalShape(shape: CardShape): CardShape {
+  const scale = HORIZONTAL_LAYOUT.radiusScale;
+  return {
+    ...shape,
+    outer: scaleRadii(shape.outer, scale),
+    ...(shape.outerVertical && { outerVertical: scaleRadii(shape.outerVertical, scale) }),
+  };
+}
+
+/**
+ * Computes the minimum bottom offset (px) for the horizontal card's wordmark, which is
+ * centered in the right column and only has the bottom-right corner to clear.
+ */
+export function horizontalWordmarkOffset(
+  shape: CardShape,
+  minHalfWidth: number = TYPOGRAPHY.wordmarkMinHalfWidthPx,
+): number {
+  const { outer, outerVertical } = horizontalShape(shape);
+  const radiusX = innerCornerRadius(outer[2]);
+  const radiusY = innerCornerRadius((outerVertical ?? outer)[2]);
+  const { columnInset, columnWidth } = HORIZONTAL_LAYOUT;
+  const allowedInset = columnInset + columnWidth / 2 - minHalfWidth;
+  const baseline = 8;
+
+  for (let d = baseline; d <= radiusY; d += 1) {
+    const inset = CARD_DIMENSIONS.panelWidth / 2 - availableHalfWidth(radiusX, d, radiusY);
+    if (inset <= allowedInset) return d;
+  }
+  return Math.max(baseline, radiusY);
+}
 
 export function innerCornerRadius(outerCorner: number): number {
   return Math.max(outerCorner - CARD_DIMENSIONS.borderThickness, 12);

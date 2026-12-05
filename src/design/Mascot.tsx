@@ -5,11 +5,14 @@ export function Mascot({
   body,
   arc,
   name,
+  size,
   renderExpression,
 }: {
   body: ArchetypeDesign["body"];
   arc: boolean;
   name: string;
+  /** Overrides the default artboard size. The mascot scales to fit. */
+  size?: { width: number; height: number };
   renderExpression: (fill: string) => ReactNode;
 }) {
   const gradientId = useId();
@@ -20,8 +23,8 @@ export function Mascot({
     <svg
       className="wrapped-card__mascot"
       viewBox={arc ? "0 0 280 240" : "0 0 280 216"}
-      width="272"
-      height={arc ? 236 : 210}
+      width={size?.width ?? 272}
+      height={size?.height ?? (arc ? 236 : 210)}
       preserveAspectRatio="xMinYMin meet"
       role="img"
       aria-label={`${name} mascot`}
